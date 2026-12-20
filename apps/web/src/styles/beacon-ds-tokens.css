@@ -1,0 +1,282 @@
+@import "./beacon-ds-tokens-v2.css";
+@import "./beacon-ds-semantic.css";
+
+/* ==========================================================================
+   Beacon IELTS Design System — design tokens
+   Synced from: ../Beacon IELTS Design System/colors_and_type.css (2026-05-26)
+   Variable NAMES kept (--bg-purple* = teal) for backwards compatibility.
+
+   V1 defaults and the namespaced V2 tokens are both available to all apps.
+   Use --bc-* explicitly for new V2 work; V1 variables remain intact.
+
+   SINGLE SOURCE OF TRUTH for all four skill apps (writing · speaking ·
+   reading · listening). Each app imports it from `@beacon/ui/styles/`;
+   do not fork a per-app copy.
+   App-specific font families (--font-serif) stay in each app's
+   `@theme inline` block — they differ per skill.
+   ========================================================================== */
+
+:root {
+  /* === Brand Gradients === */
+  --gradient-hero: radial-gradient(
+    ellipse 90% 60% at 50% 0%,
+    #dbeafe 0%,
+    #ecfeff 35%,
+    #f8fafc 70%,
+    #ffffff 100%
+  );
+  --gradient-hero-dark: linear-gradient(180deg, #0f172a 0%, #0e7490 55%, #22d3ee 100%);
+  --gradient-section: linear-gradient(135deg, #2563eb 0%, #0891b2 55%, #22d3ee 100%);
+  --gradient-cta: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  --gradient-aurora:
+    radial-gradient(ellipse 60% 40% at 20% 20%, var(--bc-alpha-azure-20), transparent 60%),
+    radial-gradient(ellipse 50% 50% at 80% 30%, rgba(34, 211, 238, 0.22), transparent 60%),
+    radial-gradient(ellipse 50% 40% at 50% 90%, rgba(239, 68, 68, 0.1), transparent 60%);
+  --light-bg: #f8fafc;
+
+  /* === Solid Backgrounds (purple names = brand teal) === */
+  --bg-purple-deep: #0e7490;
+  --bg-purple: #0891b2;
+  --bg-purple-light: #22d3ee;
+  --bg-cyan: #22d3ee;
+  --bg-cream: #fff9f0;
+  --bg-white: #ffffff;
+
+  --bg-cyan-50: #ecfeff;
+  --bg-purple-50: #ecfeff;
+  --bg-purple-100: #cffafe;
+  --bg-purple-200: #a5f3fc;
+
+  --bg-subtle: #f0f9ff;
+
+  /* === Platform brand aliases (Tailwind bg-beacon-brand, etc.) === */
+  --bg-brand-deep: var(--bg-purple-deep);
+  --bg-brand: var(--bg-purple);
+  --bg-brand-light: var(--bg-purple-light);
+  --bg-brand-50: var(--bg-purple-50);
+  --bg-brand-100: var(--bg-purple-100);
+  --bg-brand-200: var(--bg-purple-200);
+
+  --gradient-brand-surface: linear-gradient(
+    135deg,
+    var(--bg-brand-50) 0%,
+    var(--bg-brand-100) 100%
+  );
+
+  /* === Text === */
+  --text-on-dark: #ffffff;
+  --text-on-dark-secondary: rgba(255, 255, 255, 0.85);
+  --text-on-light: #0f172a;
+  --text-on-light-secondary: #475569;
+
+  /* === CTAs === */
+  --cta-primary-bg: #ef4444;
+  --cta-primary-text: #ffffff;
+  --cta-warm-bg: #ef4444;
+  --cta-warm-text: #ffffff;
+  --cta-ghost-border: rgba(255, 255, 255, 0.5);
+
+  /* === Accent stickers === */
+  --accent-coral: #ef4444;
+  --accent-yellow: #ffd60a;
+  --accent-mint: #cffafe;
+  --accent-pink: #ff8fb1;
+  --accent-blue: #2563eb;
+
+  /* === Per-skill === */
+  --skill-writing: #0891b2;
+  --skill-speaking: #ef4444;
+  --skill-reading: #ffd60a;
+  --skill-listening: #22d3ee;
+
+  /* === Functional === */
+  --success: #34d399;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --info: #60a5fa;
+
+  /* === Borders === */
+  --border-on-dark: rgba(255, 255, 255, 0.15);
+  --border-on-light: #e5e5ef;
+  --border-card: #e8edf2;
+  --surface-glass: rgba(255, 255, 255, 0.1);
+
+  /* === Band score scale === */
+  --band-low: #f87171;
+  --band-mid: #fbbf24;
+  --band-good: #14b8a6;
+  --band-top: #10b981;
+  /* Text on a light surface and a tinted chip per tier (the fills above are
+     too pale for text). Speaking's band-scale.css values; lib/band-scale.ts
+     reads them. */
+  --band-top-text: var(--success-700);
+  --band-top-surface: var(--success-50);
+  --band-good-text: #0f766e;
+  --band-good-surface: #f0fdfa;
+  --band-mid-text: var(--warning-700);
+  --band-mid-surface: var(--warning-50);
+  --band-low-text: var(--danger-700);
+  --band-low-surface: var(--danger-50);
+
+  /* === Legacy aliases (@deprecated) === */
+  --brand-50: var(--bg-cyan-50);
+  --brand-100: var(--bg-purple-100);
+  --brand-200: var(--bg-purple-200);
+  --brand-300: #c4b5fd;
+  --brand-400: var(--bg-purple-light);
+  --brand-500: #8b5cf6;
+  --brand-600: var(--bg-purple);
+  --brand-700: #6d28d9;
+  --brand-800: var(--bg-purple-deep);
+  --brand-900: #4c1d95;
+
+  --indigo-500: #6366f1;
+  --indigo-600: #4f46e5;
+
+  --neutral-0: #ffffff;
+  --neutral-50: #fafaf9;
+  --neutral-100: #f5f5f4;
+  --neutral-200: #e7e5e4;
+  --neutral-300: #d6d3d1;
+  --neutral-400: #a8a29e;
+  --neutral-500: #78716c;
+  --neutral-600: #57534e;
+  --neutral-700: #44403c;
+  --neutral-800: #292524;
+  --neutral-900: #1c1917;
+
+  --fg-1: #0f0b1f;
+  --fg-2: #2a2440;
+  --fg-3: #5b5570;
+  --fg-4: #8a849c;
+
+  --bg-1: var(--bg-white);
+  --bg-2: var(--bg-subtle);
+  --bg-3: var(--bg-cyan-50);
+  --bg-4: var(--bg-purple-100);
+
+  --success-50: #ecfdf5;
+  --success-200: #a7f3d0;
+  --success-500: #10b981;
+  --success-600: #059669;
+  --success-700: #047857;
+
+  --warning-50: #fffbeb;
+  --warning-500: #f59e0b;
+  --warning-700: #b45309;
+
+  --danger-50: #fef2f2;
+  --danger-200: #fecaca;
+  --danger-500: #ef4444;
+  --danger-700: #b91c1c;
+
+  --info-50: #eff6ff;
+  --info-500: #3b82f6;
+  --info-700: #1d4ed8;
+
+  --gradient-brand: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+  --gradient-soft: linear-gradient(180deg, #faf8ff 0%, #f5f3ff 100%);
+
+  /* === Typography === */
+  --font-sans:
+    var(--font-quicksand, "Quicksand"), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+  --font-mono:
+    var(--font-mono-jetbrains, "JetBrains Mono"), ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-md: 18px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --text-3xl: 40px;
+  --text-4xl: 56px;
+  --text-5xl: 72px;
+
+  --lh-tight: 1.1;
+  --lh-snug: 1.25;
+  --lh-base: 1.5;
+  --lh-loose: 1.7;
+
+  --weight-regular: 500;
+  --weight-medium: 600;
+  --weight-semibold: 700;
+  --weight-bold: 800;
+  --weight-black: 900;
+
+  --tracking-tight: -0.02em;
+  --tracking-snug: -0.01em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.04em;
+
+  /* === Spacing (4px base) === */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* === Radii === */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-pill: 999px;
+
+  /* === Shadows === */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 4px 16px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 12px 32px -8px rgba(15, 23, 42, 0.1), 0 6px 14px -4px rgba(15, 23, 42, 0.06);
+  --shadow-xl: 0 24px 56px -12px rgba(15, 23, 42, 0.14), 0 12px 24px -8px rgba(15, 23, 42, 0.06);
+  --shadow-2xl: 0 40px 80px -20px rgba(15, 23, 42, 0.2), 0 20px 40px -16px rgba(15, 23, 42, 0.1);
+  --shadow-glow: 0 0 0 6px rgba(8, 145, 178, 0.12);
+  --shadow-glow-red:
+    0 12px 28px -6px rgba(239, 68, 68, 0.4), 0 4px 12px -2px rgba(239, 68, 68, 0.25);
+  --shadow-glow-blue:
+    0 12px 28px -6px var(--bc-alpha-azure-35), 0 4px 12px -2px var(--bc-alpha-azure-20);
+  --shadow-card: 0 1px 0 rgba(15, 23, 42, 0.02), 0 8px 24px -8px rgba(15, 23, 42, 0.08);
+  --shadow-card-hover: 0 1px 0 rgba(15, 23, 42, 0.04), 0 20px 40px -12px rgba(15, 23, 42, 0.14);
+  --shadow-focus-ring: 0 0 0 3px rgba(8, 145, 178, 0.24);
+
+  --border-subtle: 1px solid #e0f2fe;
+  --border-default: 1px solid #cffafe;
+  --border-strong: 1px solid #a5f3fc;
+
+  /* === Motion === */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 360ms;
+
+  --dialog-scrim: rgba(15, 23, 42, 0.5);
+
+  /* === Brand shortcuts === */
+  --brand-red: #ef4444;
+  --brand-teal: #0891b2;
+  --brand-teal-light: #22d3ee;
+  --brand-navy: #0f172a;
+  --brand-sky: #e0f2fe;
+
+  /* === Landing marketing palette (auth / legacy marketing pages) === */
+  --landing-primary: #ef4444;
+  --landing-secondary: #0891b2;
+  --landing-accent: #22d3ee;
+  --landing-navy: #0f172a;
+  --landing-bg-soft: #f5faff;
+  --landing-gradient-hero: linear-gradient(135deg, #0891b2 0%, #0e7490 60%, #2563eb 100%);
+  --landing-focus-ring: var(--shadow-focus-ring);
+}

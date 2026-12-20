@@ -1,0 +1,473 @@
+/*
+ * Tailwind V4 bridge for Beacon V2 tokens.
+ *
+ * Import this after `tailwindcss`. It turns the --bc-* CSS tokens into
+ * first-class utilities such as bg-bc-primary, text-bc-text, p-bc-4,
+ * rounded-bc-lg, and shadow-bc-md.
+ */
+
+/* Tokens ship with the bridge so an app that imports only this file (speaking)
+   still resolves every --bc-* value. Apps that also import beacon-ds-tokens.css
+   get the same :root twice, which is harmless. */
+@import "./beacon-ds-tokens-v2.css";
+
+@theme inline {
+  /* Brand and surfaces */
+  --color-bc-deep-ocean: var(--bc-color-brand-deep-ocean);
+  --color-bc-primary: var(--bc-color-brand-ocean-primary);
+  --color-bc-bright-blue: var(--bc-color-brand-bright-blue);
+  --color-bc-action: var(--bc-color-brand-action);
+  --color-bc-action-surface: var(--bc-color-brand-action-surface);
+  --color-bc-dark-blue: var(--bc-color-brand-dark-blue);
+  --color-bc-midnight: var(--bc-color-brand-midnight);
+  --color-bc-abyss: var(--bc-color-brand-abyss);
+  --color-bc-azure: var(--bc-color-brand-azure);
+  --color-bc-azure-light: var(--bc-color-brand-azure-light);
+  --color-bc-azure-surface: var(--bc-color-brand-azure-surface);
+  --color-bc-aqua: var(--bc-color-brand-aqua-cyan);
+  --color-bc-sky: var(--bc-color-brand-sky-blue);
+  --color-bc-mist: var(--bc-color-brand-mist-aqua);
+  --color-bc-background: var(--bc-color-neutral-ice-background);
+  --color-bc-cloud: var(--bc-color-neutral-cloud-white);
+  --color-bc-sky-ground: var(--bc-color-neutral-sky-ground);
+  --color-bc-surface: var(--bc-color-neutral-surface);
+  --color-bc-text: var(--bc-color-neutral-text-primary);
+  --color-bc-text-secondary: var(--bc-color-neutral-text-secondary);
+  --color-bc-border: var(--bc-color-neutral-border);
+  --color-bc-disabled: var(--bc-color-neutral-disabled-background);
+  --color-bc-disabled-text: var(--bc-color-neutral-disabled-text);
+
+  /* Skill and state colors */
+  --color-bc-listening: var(--bc-color-skill-listening);
+  --color-bc-reading: var(--bc-color-skill-reading);
+  --color-bc-writing: var(--bc-color-skill-writing);
+  --color-bc-speaking: var(--bc-color-skill-speaking);
+  /* Accent hues (see tokens-v2): bg-bc-accent-violet/12, text-bc-accent-orange-ink… */
+  --color-bc-accent-cyan: var(--bc-color-accent-cyan);
+  --color-bc-accent-cyan-ink: var(--bc-color-accent-cyan-ink);
+  --color-bc-accent-orange: var(--bc-color-accent-orange);
+  --color-bc-accent-orange-ink: var(--bc-color-accent-orange-ink);
+  --color-bc-accent-violet: var(--bc-color-accent-violet);
+  --color-bc-accent-violet-ink: var(--bc-color-accent-violet-ink);
+  --color-bc-accent-teal: var(--bc-color-accent-teal);
+  --color-bc-accent-teal-ink: var(--bc-color-accent-teal-ink);
+  --color-bc-accent-amber: var(--bc-color-accent-amber);
+  --color-bc-accent-amber-ink: var(--bc-color-accent-amber-ink);
+  --color-bc-hue-amber: var(--bc-color-hue-amber);
+  --color-bc-success: var(--bc-color-state-success);
+  --color-bc-success-surface: var(--bc-color-state-success-surface);
+  --color-bc-warning: var(--bc-color-state-warning);
+  --color-bc-warning-surface: var(--bc-color-state-warning-surface);
+  --color-bc-error: var(--bc-color-state-error);
+  --color-bc-error-surface: var(--bc-color-state-error-surface);
+  --color-bc-info: var(--bc-color-state-info);
+  --color-bc-info-surface: var(--bc-color-state-info-surface);
+  /* Derived inks — readable text on the *-surface tints (see tokens-v2). */
+  --color-bc-success-text: var(--bc-color-state-success-text);
+  --color-bc-warning-text: var(--bc-color-state-warning-text);
+  --color-bc-error-text: var(--bc-color-state-error-text);
+  --color-bc-info-text: var(--bc-color-state-info-text);
+
+  /* Typography, layout, and effects */
+  --font-bc-body: var(--bc-font-family-body);
+  --font-bc-heading-vi: var(--bc-font-family-heading-vi);
+  --font-bc-heading-en: var(--bc-font-family-heading-en);
+  --text-bc-caption: var(--bc-font-size-caption);
+  --text-bc-label: var(--bc-font-size-label);
+  --text-bc-body: var(--bc-font-size-body);
+  --text-bc-body-large: var(--bc-font-size-body-large);
+  --text-bc-h3: var(--bc-font-size-h3);
+  --text-bc-h2: var(--bc-font-size-h2);
+  --text-bc-h1: var(--bc-font-size-h1);
+  --spacing-bc-0: var(--bc-space-0);
+  --spacing-bc-1: var(--bc-space-1);
+  --spacing-bc-2: var(--bc-space-2);
+  --spacing-bc-3: var(--bc-space-3);
+  --spacing-bc-4: var(--bc-space-4);
+  --spacing-bc-6: var(--bc-space-6);
+  --spacing-bc-8: var(--bc-space-8);
+  --spacing-bc-12: var(--bc-space-12);
+  --spacing-bc-16: var(--bc-space-16);
+  --radius-bc-sm: var(--bc-radius-sm);
+  --radius-bc-md: var(--bc-radius-md);
+  --radius-bc-lg: var(--bc-radius-lg);
+  --radius-bc-xl: var(--bc-radius-xl);
+  --radius-bc-2xl: var(--bc-radius-2xl);
+  --radius-bc-pill: var(--bc-radius-pill);
+  --shadow-bc-sm: var(--bc-shadow-sm);
+  --shadow-bc-md: var(--bc-shadow-md);
+  --shadow-bc-lg: var(--bc-shadow-lg);
+  --shadow-bc-focus: var(--bc-shadow-focus);
+  --ease-bc: var(--bc-motion-easing);
+}
+
+@keyframes beacon-loading-char {
+  0%,
+  50%,
+  100% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  5% {
+    transform: translate3d(0, -0.74px, 0) scale3d(1.011, 1.011, 1);
+  }
+  10% {
+    transform: translate3d(0, -1.41px, 0) scale3d(1.021, 1.021, 1);
+  }
+  15% {
+    transform: translate3d(0, -1.94px, 0) scale3d(1.028, 1.028, 1);
+  }
+  20% {
+    transform: translate3d(0, -2.28px, 0) scale3d(1.033, 1.033, 1);
+  }
+  25% {
+    transform: translate3d(0, -2.4px, 0) scale3d(1.035, 1.035, 1);
+  }
+  30% {
+    transform: translate3d(0, -2.28px, 0) scale3d(1.033, 1.033, 1);
+  }
+  35% {
+    transform: translate3d(0, -1.94px, 0) scale3d(1.028, 1.028, 1);
+  }
+  40% {
+    transform: translate3d(0, -1.41px, 0) scale3d(1.021, 1.021, 1);
+  }
+  45% {
+    transform: translate3d(0, -0.74px, 0) scale3d(1.011, 1.011, 1);
+  }
+}
+
+@keyframes beacon-loading-subtitle {
+  0%,
+  100% {
+    letter-spacing: 0.02em;
+    transform: translate3d(0, 0, 0);
+  }
+  12.5% {
+    letter-spacing: 0.026em;
+    transform: translate3d(0, -0.2px, 0);
+  }
+  25% {
+    letter-spacing: 0.031em;
+    transform: translate3d(0, -0.35px, 0);
+  }
+  37.5% {
+    letter-spacing: 0.034em;
+    transform: translate3d(0, -0.4px, 0);
+  }
+  50% {
+    letter-spacing: 0.036em;
+    transform: translate3d(0, -0.4px, 0);
+  }
+  62.5% {
+    letter-spacing: 0.034em;
+    transform: translate3d(0, -0.4px, 0);
+  }
+  75% {
+    letter-spacing: 0.031em;
+    transform: translate3d(0, -0.35px, 0);
+  }
+  87.5% {
+    letter-spacing: 0.026em;
+    transform: translate3d(0, -0.2px, 0);
+  }
+}
+
+@keyframes beacon-loading-dot {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  25% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.72;
+  }
+}
+
+/* No entry fade on the loader, on purpose. One navigation mounts several loading
+   layers in a row (auth gate → maintenance → route loading.tsx → in-shell hold),
+   each a fresh <BeaconLoading>; a fade restarted on every hand-over, so the
+   octopus dipped to 40% and came back each time — the "nháy" the user saw
+   (measured: the octopus region jumping 237 → 251 at the hand-over). Without it
+   consecutive layers render identically. */
+
+/* In-shell route loading (DashboardLoadingScreen / DashboardRouteLoading).
+   The page under it stays on screen, frosted. One layer for the whole screen
+   (body::after) blurs whatever is there and washes it white, so the two loaders
+   that overlap on every navigation (the Suspense fallback and the hold) never
+   frost it twice, and one leaving first changes nothing. Stacked over the page's
+   own raised parts (sticky bars z-20, floating buttons z-40): the frost (44),
+   the loaders, only the octopus now (45), and the chrome (46), which stays sharp
+   and usable. */
+html[data-route-loading] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  pointer-events: none;
+  /* The wash over the ground's stars, drawn again on top of the blurred page (fixed
+     to the window, so exactly where the page's own were): the ground keeps its stars
+     through the loading, as under the entry loaders, and only the content blurs. */
+  background:
+    linear-gradient(var(--bc-loading-scrim), var(--bc-loading-scrim)), var(--bc-grid-lines);
+  -webkit-backdrop-filter: blur(var(--bc-loading-blur));
+  backdrop-filter: blur(var(--bc-loading-blur));
+}
+html[data-route-loading] .bg-surface-low.fixed[data-slot="beacon-loading"] {
+  z-index: 45;
+}
+html[data-route-loading] .bg-surface-low.fixed[data-slot="beacon-loading"]::before,
+html[data-route-loading] .bg-surface-low.fixed[data-slot="beacon-loading"]::after {
+  content: none;
+}
+html[data-route-loading] :is(.beacon-hub-topbar, .writing-topbar, .topbar, .writing-sidebar) {
+  z-index: 46;
+}
+/* No <aside>/<main> on screen (immersive views): no chrome to keep, cover all. */
+html[data-route-loading="all"] [data-slot="beacon-loading"] {
+  z-index: 50;
+}
+
+/* Loading ground — auth gate, OAuth callback, maintenance, root loading.tsx, every
+   full-screen octopus: nothing is under these yet (the shell is not mounted), so they paint the apps' own starry
+   ground (--bc-grid-ground) softened by --bc-loading-ground-blur under the white wash
+   (--bc-loading-scrim) — the page that comes next, as it looks behind the in-shell
+   frost. The same in all six
+   apps, so moving hub ↔ skill never swaps it mid-load. In-shell loaders frost the
+   real page instead (the rules above switch this ground off for them). Unlayered
+   on purpose: it must beat the Tailwind utility `bg-surface-low`. */
+:is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"]) {
+  isolation: isolate;
+  /* Clips the blur's overhang below — paint only, no scroll container. */
+  overflow: clip;
+  background: none;
+}
+:is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"]):not(
+  .fixed,
+  .absolute,
+  .sticky
+) {
+  position: relative;
+}
+:is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"])::before,
+:is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+:is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"])::before {
+  /* The ground softened a little (--bc-loading-ground-blur), its lines still there.
+     Past the edges by twice the blur: the soft rim falls outside. */
+  inset: calc(var(--bc-loading-ground-blur) * -2);
+  background: var(--bc-grid-ground);
+  filter: blur(var(--bc-loading-ground-blur));
+}
+:is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"])::after {
+  background: var(--bc-loading-scrim);
+}
+/* A loading layer inside another: the outer one already frosts the screen. */
+:is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"])
+  :is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"])::before,
+:is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"])
+  :is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"])::after {
+  content: none;
+}
+/* The loader's sea (BeaconLoading: motes, now and then a burst of
+   bubbles): only on the loading ground above, filling it (the ground
+   is positioned; an inline loader's sea reaches past it to the ground around
+   it). A loader inside a card keeps none. */
+.beacon-loading-sea {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+:is(.bg-surface-low, [data-slot="beacon-loading"][data-variant="fullscreen"]) .beacon-loading-sea {
+  display: block;
+}
+
+.beacon-loading-title {
+  color: var(--bc-color-brand-midnight);
+}
+
+/* The title's wave and the line's breath move the letters only: no colour shift. */
+.beacon-loading-char {
+  display: inline-block;
+  transform-origin: 50% 85%;
+  backface-visibility: hidden;
+  animation: beacon-loading-char 2.4s linear infinite;
+}
+
+.beacon-loading-subtitle {
+  color: var(--bc-color-neutral-text-secondary);
+  animation: beacon-loading-subtitle 3.2s linear infinite;
+}
+
+.beacon-loading-ellipsis > span {
+  display: inline-block;
+  color: var(--bc-color-brand-action);
+  animation: beacon-loading-dot 1.5s linear infinite;
+}
+
+.beacon-loading-ellipsis > span:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+.beacon-loading-ellipsis > span:nth-child(3) {
+  animation-delay: 0.44s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beacon-loading-char,
+  .beacon-loading-subtitle,
+  .beacon-loading-ellipsis > span {
+    animation: none;
+    letter-spacing: normal;
+    opacity: 1;
+    text-shadow: none;
+    transform: none;
+  }
+
+  .beacon-loading-title {
+    color: var(--bc-color-neutral-text-primary);
+  }
+}
+
+/* ── Pointer on anything clickable ─────────────────────────────────────────
+   Tailwind v4's Preflight carries no cursor rule for buttons (checked against
+   tailwindcss/preflight.css), so a <button> falls back to the browser's
+   default arrow. Every control then needs its own `cursor-pointer` — and the
+   ones that forgot it, like the range and billing-cycle toggles, felt dead to
+   the pointer while behaving normally.
+
+   Stated once here because all five apps import this file straight after
+   `tailwindcss`. It sits in the `base` layer, so a utility still wins: pass
+   `cursor-default` or `cursor-not-allowed` where an element should not look
+   clickable. `:not(:disabled)` leaves disabled buttons alone, and the
+   `[role="button"]` / `summary` selectors cover the primitives that render a
+   div or a details toggle instead of a real button. */
+@layer base {
+  button:not(:disabled),
+  summary,
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  [role="radio"]:not([aria-disabled="true"]),
+  [role="checkbox"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  [role="menuitemradio"]:not([aria-disabled="true"]),
+  [role="menuitemcheckbox"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  /* The × a search field draws once it has text: the browser's own clear
+     button, which keeps the text caret unless told otherwise. */
+  input[type="search"]::-webkit-search-cancel-button {
+    cursor: pointer;
+  }
+
+  /* Text that sets no weight: 500, one step over the browser's 400 (see the scale below). */
+  body {
+    font-weight: 500;
+  }
+
+  /* Display face for the two top heading levels; everything else stays on the
+     text face (--font-sans). A `font-sans` utility still wins. */
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
+
+  /* Text 10% larger than its set size, in every face — what reads right at 110% browser
+     zoom — while boxes, icons and spacing keep theirs. font-size-adjust pins the x-height
+     to a share of the font size, so each family gets its own x-height × 1.1:
+     Quicksand and Arial 0.520 → 0.572, Plus Jakarta Sans 0.540 → 0.594,
+     JetBrains Mono 0.550 → 0.605, Lora 0.500 → 0.550. App CSS that sets a family itself
+     carries the matching value next to its font-family. */
+  html {
+    font-size-adjust: 0.572;
+  }
+  h1,
+  h2,
+  .font-display {
+    font-size-adjust: 0.594;
+  }
+  .font-mono {
+    font-size-adjust: 0.605;
+  }
+  .font-serif,
+  [class*="font-[Lora"],
+  [class*="font-['Lora'"] {
+    font-size-adjust: 0.55;
+  }
+}
+
+/* Toast countdown (components/ui/sonner.tsx): a bar along the foot of the card
+   in its accent, over a faint track, shrinking for the toast's lifetime and
+   paused while the stack is hovered — sonner pauses its timer then too.
+   Drawn as background layers, not a pseudo-element: sonner uses ::before and
+   ::after for its swipe and hover gaps. Unlayered, and with the sonner
+   attribute in the selector, so sonner's own `background` shorthand (injected
+   at runtime) cannot wipe the layers. Its length is `--beacon-toast-duration`
+   (the Toaster's default, or a toast's own via `notify`). Toasts with no timer —
+   loading, and `duration: Infinity` (`.beacon-toast--sticky`) — have none. */
+[data-sonner-toast].beacon-toast:not([data-type="loading"]):not(.beacon-toast--sticky) {
+  background-image:
+    linear-gradient(var(--beacon-toast-accent), var(--beacon-toast-accent)),
+    linear-gradient(
+      color-mix(in srgb, var(--beacon-toast-accent) 16%, transparent),
+      color-mix(in srgb, var(--beacon-toast-accent) 16%, transparent)
+    );
+  background-repeat: no-repeat;
+  background-position:
+    16px calc(100% - 9px),
+    16px calc(100% - 9px);
+  background-size:
+    calc(100% - 32px) 3px,
+    calc(100% - 32px) 3px;
+  animation: beacon-toast-countdown var(--beacon-toast-duration, 4.5s) linear forwards;
+}
+
+[data-sonner-toaster]:hover [data-sonner-toast].beacon-toast {
+  animation-play-state: paused;
+}
+
+@keyframes beacon-toast-countdown {
+  to {
+    background-size:
+      0 3px,
+      calc(100% - 32px) 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toast].beacon-toast {
+    animation: none;
+  }
+}
+
+/* Weight scale one step (100) heavier than Tailwind's own, so every font-medium,
+   font-semibold, … in the apps reads as it did before the switch to Quicksand,
+   which draws far lighter than Inter / Be Vietnam Pro at the same number
+   (a 16px line at 400 carries about two thirds of their ink). Quicksand stops at
+   700, so semibold and above all render at 700 in it; Plus Jakarta Sans (h1/h2)
+   goes to 800. The --weight-* and --bc-font-weight-* tokens moved the same step. */
+@theme {
+  --font-weight-thin: 200;
+  --font-weight-extralight: 300;
+  --font-weight-light: 400;
+  --font-weight-normal: 500;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
+  --font-weight-extrabold: 900;
+  --font-weight-black: 900;
+}

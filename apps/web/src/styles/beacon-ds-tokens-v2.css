@@ -1,0 +1,264 @@
+/* ============================================================================
+   Beacon Design System V2 — runtime tokens
+
+   Source: ./design-tokens.v2.json
+
+   This file is imported by beacon-ds-tokens.css, so V2 tokens are available
+   wherever the existing shared token entry is imported. V1 remains unchanged.
+   New code opts into V2 by using explicit --bc-* names.
+   ========================================================================== */
+
+:root {
+  /* Brand */
+  --bc-color-brand-deep-ocean: #064a78;
+  --bc-color-brand-ocean-primary: #078cc1;
+  --bc-color-brand-bright-blue: #10bbe8;
+  --bc-color-brand-aqua-cyan: #20dde3;
+  --bc-color-brand-sky-blue: #72ddf5;
+  --bc-color-brand-mist-aqua: #c9f5fa;
+  /* Action blue — mid stop of --bc-gradient-action (chip / link ink) */
+  --bc-color-brand-action: #0278fe;
+  /* Light tint of action blue = 14% #0278fe on white — chart area / featured card / table header */
+  --bc-color-brand-action-surface: #dcecff;
+  /* Deep navy pair — review candidates (14/09): heading / dark surface ink */
+  --bc-color-brand-dark-blue: #00008b;
+  --bc-color-brand-midnight: #07065d;
+  /* Darker than midnight — the landing footer's ground, where the home page's seabed ends */
+  --bc-color-brand-abyss: #050440;
+  /* Solid azure — dark stop of --bc-gradient-azure; small/meta text ink */
+  --bc-color-brand-azure: #2563eb;
+  --bc-color-brand-azure-light: #0ea5e9;
+  /* Azure surface — light tint for chart area / featured card / table header */
+  --bc-color-brand-azure-surface: #def5fe;
+
+  /* Alpha tints of the brand blues — one place to retune when a base colour
+     changes. Plain rgba on purpose (no color-mix fallback surprises). Name =
+     family + opacity %. Used by hand-written CSS/SCSS, SVG props and Tailwind
+     arbitrary values (shadow-[…var(--bc-alpha-action-8)]). */
+  --bc-alpha-action-5: rgba(2, 120, 254, 0.05);
+  --bc-alpha-action-10: rgba(2, 120, 254, 0.1);
+  --bc-alpha-action-15: rgba(2, 120, 254, 0.15);
+  --bc-alpha-action-20: rgba(2, 120, 254, 0.2);
+  --bc-alpha-action-25: rgba(2, 120, 254, 0.25);
+  --bc-alpha-action-30: rgba(2, 120, 254, 0.3);
+  --bc-alpha-action-35: rgba(2, 120, 254, 0.35);
+  --bc-alpha-action-40: rgba(2, 120, 254, 0.4);
+  --bc-alpha-action-50: rgba(2, 120, 254, 0.5);
+  --bc-alpha-action-55: rgba(2, 120, 254, 0.55);
+  --bc-alpha-action-surface-50: rgba(220, 236, 255, 0.5);
+  --bc-alpha-action-surface-65: rgba(220, 236, 255, 0.65);
+  --bc-alpha-action-surface-85: rgba(220, 236, 255, 0.85);
+  --bc-alpha-action-surface-90: rgba(220, 236, 255, 0.9);
+  --bc-alpha-azure-5: rgba(37, 99, 235, 0.05);
+  --bc-alpha-azure-10: rgba(37, 99, 235, 0.1);
+  --bc-alpha-azure-15: rgba(37, 99, 235, 0.15);
+  --bc-alpha-azure-20: rgba(37, 99, 235, 0.2);
+  --bc-alpha-azure-25: rgba(37, 99, 235, 0.25);
+  --bc-alpha-azure-30: rgba(37, 99, 235, 0.3);
+  --bc-alpha-azure-35: rgba(37, 99, 235, 0.35);
+  --bc-alpha-azure-40: rgba(37, 99, 235, 0.4);
+  --bc-alpha-azure-55: rgba(37, 99, 235, 0.55);
+  --bc-alpha-azure-60: rgba(37, 99, 235, 0.6);
+  --bc-alpha-azure-light-10: rgba(14, 165, 233, 0.1);
+  --bc-alpha-azure-light-20: rgba(14, 165, 233, 0.2);
+  --bc-alpha-azure-light-35: rgba(14, 165, 233, 0.35);
+  --bc-alpha-azure-light-40: rgba(14, 165, 233, 0.4);
+
+  /* Neutral and semantic colors */
+  --bc-color-neutral-ice-background: #eafbfd;
+  --bc-color-neutral-cloud-white: #f9fdfe;
+  /* The landing's light page ground, under its navy grid. */
+  --bc-color-neutral-sky-ground: #f2faff;
+  /* The apps' light ground (the hub, the skills, every loading layer): the sea,
+     still — a 700×620 tile of little bubble
+     rings, crisp and out of focus, in pale azure (--bc-color-brand-azure-light),
+     clear of its edges, fixed to the window so every surface that paints it
+     (shell, sticky bars, full-screen flows) lines up. No creatures: they live on
+     the landing's home page only. Colours written out: a data URI cannot read
+     the tokens. Still on purpose: these are screens people study on. The names
+     keep "grid" from the lines this replaced. */
+  --bc-grid-lines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='620' fill='%230ea5e9'%3E%3Cdefs%3E%3Cfilter id='b' x='-1' y='-1' width='3' height='3'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Ccircle transform='translate(106.2 588.5)' opacity='0.3' filter='url(%23b)' r='2.6' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(622.6 543.2)' opacity='0.6' filter='url(%23b)' r='3.9' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(337.9 540.5)' opacity='0.4' filter='url(%23b)' r='2.6' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(242.1 43.7)' opacity='0.5' r='1.8' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(453.4 462.3)' opacity='0.6' r='2.6' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(673.9 431.5)' opacity='0.4' r='2.1' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(616.9 375.6)' opacity='0.5' filter='url(%23b)' r='4.6' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(264.1 439.1)' opacity='0.4' r='2.1' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(478.6 211.8)' opacity='0.4' r='2.1' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(92.5 496.6)' opacity='0.5' r='1.8' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(237.8 308.1)' opacity='0.3' r='5.7' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(459.9 281.7)' opacity='0.5' r='1.8' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(114.5 21.8)' opacity='0.3' r='4.3' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(570.1 453.5)' opacity='0.5' r='2.6' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(239.9 584.6)' opacity='0.6' r='1.8' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(402.8 230.5)' opacity='0.6' filter='url(%23b)' r='2.6' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(426.4 121.6)' opacity='0.4' r='1.8' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(65.9 425.2)' opacity='0.5' r='1.8' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(573.8 157.7)' opacity='0.4' r='2.6' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(310.1 121.4)' opacity='0.4' r='1.8' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(496.5 45.3)' opacity='0.5' filter='url(%23b)' r='2.6' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3Ccircle transform='translate(60.3 304.7)' opacity='0.5' r='1.8' fill='none' stroke='%230ea5e9' stroke-width='.8'/%3E%3C/svg%3E")
+    0 0 / 700px 620px fixed;
+  --bc-grid-ground: var(--bc-grid-lines), var(--bc-color-neutral-sky-ground);
+  --bc-color-neutral-surface: #ffffff;
+  --bc-color-neutral-text-primary: #063a63;
+  --bc-color-neutral-text-secondary: #456987;
+  --bc-color-neutral-border: #b9ddeb;
+  --bc-color-neutral-disabled-background: #ddecf2;
+  --bc-color-neutral-disabled-text: #8aa8b8;
+  --bc-color-skill-listening: #10bbe8;
+  --bc-color-skill-reading: #20dde3;
+  --bc-color-skill-writing: #ffa43a;
+  --bc-color-skill-speaking: #7067e8;
+  /* Accent hues — Cyan, Warm Orange and Soft Violet from the Skill Blue
+     palette sheet, for telling KINDS of things apart (issue categories, icon
+     tiles in an action bar, the top bar's icons) where a skill colour would
+     read as "this skill". Same values as some skill colours today, kept
+     separate so retuning a skill does not repaint them. `-ink` is a deeper
+     shade for text and thin strokes on white; fills and tints use the base. */
+  --bc-color-accent-cyan: #0fa2e9;
+  --bc-color-accent-cyan-ink: #0b86c4;
+  --bc-color-accent-orange: #ffa43a;
+  --bc-color-accent-orange-ink: #d96b00;
+  --bc-color-accent-violet: #7067e8;
+  --bc-color-accent-violet-ink: #5a50d6;
+  /* Teal (xanh ngọc) — Reading's hue, for icon tiles that must not read as
+     blue (the skills' feature lists). `-ink` is dark enough for a 2px stroke. */
+  --bc-color-accent-teal: #20dde3;
+  --bc-color-accent-teal-ink: #0d9498;
+  /* Amber — the top bar's hue; `-ink` deepened like the nav's skill glyphs so
+     a stroke or 13px label on its own tint still reads. */
+  --bc-color-accent-amber: var(--bc-color-hue-amber);
+  --bc-color-accent-amber-ink: color-mix(in srgb, var(--bc-color-hue-amber) 78%, black);
+  /* Loading (rules in beacon-ds-tailwind-v2.css): an in-shell loader frosts the page
+     under it, blurred by --bc-loading-blur under a --bc-loading-scrim wash; an entry
+     loader (auth gate, maintenance, root loading.tsx, OAuth callback), with no page
+     under it yet, stands on the grid ground under the same wash. White rather than
+     the dialog's dark slate: several loading layers carry dark copy (OAuth errors,
+     the grading screen, maintenance) that must stay readable. */
+  --bc-loading-scrim: rgba(255, 255, 255, 0.4);
+  --bc-loading-blur: 10px;
+  /* The entry loaders' grid ground: softened, but its lines still show. */
+  --bc-loading-ground-blur: 1px;
+  /* The top bar's action icons (the sections use their skill colours):
+     amber for the plan, credits and the bell. Tints are 14% of it on white. */
+  --bc-color-hue-amber: #db941a;
+  --bc-color-state-success: #16b874;
+  --bc-color-state-success-surface: #e8f8f1;
+  --bc-color-state-warning: #f59e0b;
+  --bc-color-state-warning-surface: #fff6df;
+  --bc-color-state-error: #e5484d;
+  --bc-color-state-error-surface: #fff0f0;
+  --bc-color-state-info: #1689e8;
+  --bc-color-state-info-surface: #eaf5ff;
+
+  /* Derived — not in design-tokens.v2.json. Ink for text that sits on the
+     *-surface tints: the plain state colours land at 2–3.5:1 there (and on
+     white), so labels were unreadable. 50% black lifts every pair past 6:1 on
+     its own surface and still clears 3.3:1 on the plain token (the dark end of
+     a gold CTA gradient). Icons and fills keep using the plain colours. */
+  --bc-color-state-success-text: color-mix(in srgb, var(--bc-color-state-success) 50%, black);
+  --bc-color-state-warning-text: color-mix(in srgb, var(--bc-color-state-warning) 50%, black);
+  --bc-color-state-error-text: color-mix(in srgb, var(--bc-color-state-error) 50%, black);
+  --bc-color-state-info-text: color-mix(in srgb, var(--bc-color-state-info) 50%, black);
+
+  /* Gradients */
+  --bc-gradient-primary: linear-gradient(90deg, #078cc1 0%, #10bbe8 48%, #20dde3 100%);
+  --bc-gradient-hero: linear-gradient(135deg, #064a78 0%, #078cc1 45%, #20dde3 100%);
+  /* CTA fills — wider hue span than --bc-gradient-primary so a short button
+     still reads as ocean → aqua (or skill colour), not a flat swatch. */
+  --bc-gradient-cta: linear-gradient(135deg, #064a78 0%, #078cc1 38%, #10bbe8 68%, #20dde3 100%);
+  /* Action CTA — solid royal blue (mock "Làm ngay" / primary fill) */
+  --bc-gradient-action: linear-gradient(180deg, #0199fe 0%, #0278fe 50%, #0266f9 100%);
+  /* Azure CTA — bright sky → royal blue (landing header "Đăng ký") */
+  --bc-gradient-azure: linear-gradient(
+    90deg,
+    var(--bc-color-brand-azure-light) 0%,
+    var(--bc-color-brand-azure) 100%
+  );
+  /* Featured card surface — action tint fading to white (packages top-up "Đáng tiền nhất") */
+  --bc-gradient-card-tint: linear-gradient(
+    180deg,
+    var(--bc-color-brand-action-surface) 0%,
+    var(--bc-color-neutral-surface) 55%
+  );
+  /* Featured card surface — action tint fading to white (packages top-up "Đáng tiền nhất") */
+  --bc-gradient-card-tint: linear-gradient(
+    180deg,
+    var(--bc-color-brand-action-surface) 0%,
+    var(--bc-color-neutral-surface) 55%
+  );
+  --bc-gradient-ocean: linear-gradient(135deg, #064a78 0%, #078cc1 100%);
+
+  /* Per-skill CTA fills — the palette at full brightness, labelled in white.
+   * Signed off from a reference strip on 27/09/2026; the tail stop IS the
+   * palette colour, the head stop is the same hue 7% darker in HSL so the fill
+   * has some depth instead of reading flat.
+   *
+   * Listening takes `--bc-color-brand-azure-light`, not
+   * `--bc-color-skill-listening` (#10bbe8). Both are in the palette, but the
+   * cyan sits 11 hue degrees from Reading's #20dde3 — side by side in the hub
+   * grid the two buttons looked like the same colour. Azure-light is the blue
+   * the reference uses and it separates them.
+   *
+   * Contrast: white measures 2.77 / 4.38 / 1.68 / 1.98 on the tail stops, below
+   * the 4.5:1 AA floor (and below 3:1 for Reading and Writing, so a larger label
+   * would not rescue it either). Chosen deliberately over the accessible
+   * alternatives — full-brightness fill with dark ink, and deepened fill with
+   * white ink — both of which were rejected on looks. Going back to AA means
+   * darkening the tail stops to #1379cc / #6d64e8 / #118387 / #b46100.
+   *
+   * Built from the skill colours, NOT the state palette: a state colour on a
+   * navigation button says the wrong thing — Speaking would ride on the same
+   * red the app uses for errors. */
+  --bc-gradient-skill-listening: linear-gradient(135deg, #0c8dc7 0%, #0ea5e9 100%);
+  --bc-gradient-skill-speaking: linear-gradient(135deg, #5348e3 0%, #7067e8 100%);
+  --bc-gradient-skill-reading: linear-gradient(135deg, #19c1c6 0%, #20dde3 100%);
+  --bc-gradient-skill-writing: linear-gradient(135deg, #ff9416 0%, #ffa43a 100%);
+  --bc-gradient-listening: linear-gradient(135deg, #72ddf5 0%, #10bbe8 50%, #078cc1 100%);
+  --bc-gradient-reading: linear-gradient(135deg, #c9f5fa 0%, #20dde3 45%, #10bbe8 100%);
+  --bc-gradient-info: linear-gradient(135deg, #72ddf5 0%, #1689e8 55%, #064a78 100%);
+  --bc-gradient-writing: linear-gradient(135deg, #ffc46a 0%, #ffa43a 48%, #f08c1a 100%);
+  --bc-gradient-speaking: linear-gradient(135deg, #8b83f0 0%, #7067e8 52%, #5b52d4 100%);
+  --bc-gradient-success: linear-gradient(135deg, #3dd49a 0%, #16b874 52%, #0e9a61 100%);
+
+  /* Typography */
+  --bc-font-family-body: var(--font-quicksand, "Quicksand"), Arial, sans-serif;
+  --bc-font-family-heading-vi: var(--font-jakarta, "Plus Jakarta Sans"), Arial, sans-serif;
+  --bc-font-family-heading-en: var(--font-jakarta, "Plus Jakarta Sans"), Arial, sans-serif;
+  --bc-font-size-caption: 12px;
+  --bc-font-size-label: 14px;
+  --bc-font-size-body: 16px;
+  --bc-font-size-body-large: 18px;
+  --bc-font-size-h3: 24px;
+  --bc-font-size-h2: 32px;
+  --bc-font-size-h1: 48px;
+  --bc-font-weight-regular: 500;
+  --bc-font-weight-medium: 600;
+  --bc-font-weight-semibold: 700;
+  --bc-font-weight-bold: 800;
+  --bc-font-weight-extrabold: 900;
+  --bc-line-height-tight: 1.2;
+  --bc-line-height-heading: 1.25;
+  --bc-line-height-body: 1.6;
+
+  /* Foundations */
+  --bc-space-0: 0;
+  --bc-space-1: 4px;
+  --bc-space-2: 8px;
+  --bc-space-3: 12px;
+  --bc-space-4: 16px;
+  --bc-space-6: 24px;
+  --bc-space-8: 32px;
+  --bc-space-12: 48px;
+  --bc-space-16: 64px;
+  --bc-radius-sm: 8px;
+  --bc-radius-md: 12px;
+  --bc-radius-lg: 16px;
+  --bc-radius-xl: 20px;
+  --bc-radius-2xl: 24px;
+  --bc-radius-pill: 999px;
+  --bc-shadow-sm: 0 2px 8px rgba(6, 74, 120, 0.08);
+  --bc-shadow-md: 0 8px 24px rgba(6, 74, 120, 0.12);
+  --bc-shadow-lg: 0 16px 40px rgba(6, 74, 120, 0.16);
+  --bc-shadow-focus: 0 0 0 3px rgba(32, 221, 227, 0.25);
+  --bc-motion-fast: 120ms;
+  --bc-motion-normal: 200ms;
+  --bc-motion-slow: 320ms;
+  --bc-motion-easing: cubic-bezier(0.2, 0, 0, 1);
+  --bc-layout-content-max: 1200px;
+  /* App shell width, matched to the landing header container
+     (`max-w-[calc(80rem+4rem)] px-8`). The content box is 80rem and the gutter
+     sits outside it, so landing, the hub and the skill apps line their left
+     edge up on the same pixel. */
+  --bc-layout-shell-content: 80rem;
+  /* Practice lists (prompt / passage / section cards, two to a row): wider than
+     the shell column, capped where a row card still reads well. The third page
+     width, full, has no cap. See `PAGE_FRAME` in @beacon/ui. */
+  --bc-layout-list-content: 100rem;
+  --bc-layout-shell-gutter: 1.25rem;
+  --bc-layout-shell-gutter-sm: 2rem;
+  --bc-layout-desktop-gutter: 32px;
+  --bc-layout-tablet-gutter: 24px;
+  --bc-layout-mobile-gutter: 16px;
+}

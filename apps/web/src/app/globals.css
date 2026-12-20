@@ -1,0 +1,132 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (Beacon DS V2 shadcn set and tokens, and its fonts Quicksand, Plus Jakarta Sans, JetBrains Mono, by request) · redesign: restyle · v2.0.0
+ * nav: the project's sidebar, kept · signature: the dry-run diff table · states: loading, empty, error, populated */
+/* critique: flat fills only, no gradients; solid blue primary action on an ice ground; state colour only for request status and severity; */
+@import "../styles/beacon-ds-tokens.css";
+@import "tailwindcss";
+@import "../styles/beacon-ds-tailwind-v2.css";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-quicksand, "Quicksand"), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta, "Plus Jakarta Sans"), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-jakarta, "Plus Jakarta Sans"), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-jetbrains, "JetBrains Mono"), ui-monospace, monospace;
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+}
+
+/* shadcn roles, values taken from the Beacon apps so components on either token family agree. */
+:root {
+  --background: hsl(204 100% 97%);
+  --foreground: hsl(222 47% 11%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(222 47% 11%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(222 47% 11%);
+  --primary: hsl(190 90% 36%);
+  --primary-foreground: hsl(0 0% 100%);
+  --secondary: hsl(186 100% 94%);
+  --secondary-foreground: hsl(222 47% 11%);
+  --accent: hsl(186 100% 94%);
+  --accent-foreground: hsl(222 47% 11%);
+  --muted: hsl(204 100% 97%);
+  --muted-foreground: hsl(215 25% 35%);
+  --destructive: hsl(0 84% 60%);
+  --border: hsl(204 90% 94%);
+  --input: hsl(204 90% 94%);
+  --ring: hsl(190 90% 36%);
+  --radius: 1.25rem;
+  --success: var(--bc-color-state-success-text);
+  --warning: var(--bc-color-state-warning);
+  --warning-foreground: var(--bc-color-state-warning-text);
+  --info: var(--bc-color-state-info-text);
+  --chart-1: hsl(190 90% 36%);
+  --chart-2: hsl(160 84% 39%);
+  --chart-3: hsl(38 92% 50%);
+  --chart-4: hsl(0 84% 60%);
+  --chart-5: hsl(204 90% 94%);
+  --sidebar: hsl(0 0% 100%);
+  --sidebar-foreground: hsl(222 47% 11%);
+  --sidebar-primary: hsl(190 90% 36%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(186 100% 94%);
+  --sidebar-accent-foreground: hsl(222 47% 11%);
+  --sidebar-border: hsl(204 90% 94%);
+  --sidebar-ring: hsl(190 90% 36%);
+}
+
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+  html,
+  body {
+    overflow-x: clip;
+  }
+  a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

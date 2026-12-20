@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+email-validator
+sqlalchemy[asyncio]
+asyncpg
+alembic
+pgvector
+pyjwt
+bcrypt
+httpx
+langgraph
+langchain-core
+langchain-openai
+langchain-text-splitters
+langfuse

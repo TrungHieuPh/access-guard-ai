@@ -1,0 +1,149 @@
+/* ============================================================================
+   Beacon DS V2 — semantic color roles (Ocean Blue Palette)
+
+   Maps UI roles (text, chip, button ink, surface) → --bc-color-* primitives.
+   Prefer these --bc-sem-* names in new code; Tailwind bridge in
+   beacon-ds-tailwind-v2.css exposes bc-sem-* utilities where useful.
+   ========================================================================== */
+
+:root {
+  /* ── Surfaces & borders ─────────────────────────────────────────────── */
+  --bc-sem-surface-page: var(--bc-color-neutral-ice-background); /* #EAFBFD */
+  --bc-sem-surface-card: var(--bc-color-neutral-cloud-white); /* #F9FDFE */
+  --bc-sem-surface-elevated: var(--bc-color-neutral-surface); /* #FFFFFF */
+  --bc-sem-border-default: var(--bc-color-neutral-border); /* #B9DDEB */
+  --bc-sem-border-strong: var(--bc-color-brand-sky-blue); /* #72DDF5 */
+  --bc-sem-surface-disabled: var(--bc-color-neutral-disabled-background); /* #DDECF2 */
+
+  /* ── Text on light surfaces ─────────────────────────────────────────── */
+  --bc-sem-text-heading: var(--bc-color-brand-deep-ocean); /* #064A78 — title */
+  --bc-sem-text-body: var(--bc-color-neutral-text-secondary); /* #456987 — description, meta */
+  --bc-sem-text-meta: var(--bc-color-neutral-text-secondary);
+  --bc-sem-text-caption: var(--bc-color-neutral-text-secondary);
+  --bc-sem-text-placeholder: var(--bc-color-neutral-disabled-text); /* #8AA8B8 */
+  --bc-sem-text-disabled: var(--bc-color-neutral-disabled-text);
+  --bc-sem-text-link: var(--bc-color-brand-ocean-primary); /* #078CC1 — link */
+  --bc-sem-text-link-hover: var(--bc-color-brand-deep-ocean); /* #064A78 */
+  --bc-sem-text-cta: var(--bc-color-brand-action); /* #0278FE — "Bắt đầu →" */
+  --bc-sem-text-cta-hover: var(--bc-color-brand-deep-ocean);
+  --bc-sem-text-brand: var(--bc-color-brand-deep-ocean);
+  --bc-sem-text-accent: var(--bc-color-brand-ocean-primary);
+
+  /* ── Text on fills (buttons, hero, gradient) ─────────────────────────── */
+  --bc-sem-text-on-primary: #ffffff;
+  --bc-sem-text-on-gradient: #ffffff;
+  --bc-sem-text-on-dark: #ffffff;
+  --bc-sem-text-on-reading-gradient: var(--bc-color-neutral-text-primary);
+  --bc-sem-text-on-warning-chip: var(--bc-color-state-warning); /* #F59E0B */
+  --bc-sem-text-on-success-chip: var(--bc-color-state-success);
+  --bc-sem-text-on-error-chip: var(--bc-color-state-error);
+  --bc-sem-text-on-info-chip: var(--bc-color-brand-deep-ocean);
+
+  /*
+   * Practice chips:
+   * Task1  — light blue (ice) background + action blue text (#0278FE)
+   * Medium — warning-surface background + state-warning text (#F59E0B)
+   * Cat    — gray disabled-bg / text-secondary
+   */
+  --bc-sem-chip-task1-bg: var(--bc-color-neutral-ice-background); /* #EAFBFD */
+  --bc-sem-chip-task1-text: var(--bc-color-brand-action); /* #0278FE */
+  --bc-sem-chip-task2-bg: var(--bc-color-state-info-surface);
+  --bc-sem-chip-task2-text: var(--bc-color-state-info);
+  --bc-sem-chip-category-bg: var(--bc-color-neutral-disabled-background); /* #DDECF2 */
+  --bc-sem-chip-category-text: var(--bc-color-neutral-text-secondary); /* #456987 */
+  --bc-sem-chip-easy-bg: var(--bc-color-state-success-surface);
+  --bc-sem-chip-easy-text: var(--bc-color-state-success); /* #16B874 */
+  --bc-sem-chip-medium-bg: var(--bc-color-state-warning-surface); /* #FFF6DF */
+  --bc-sem-chip-medium-text: var(--bc-color-state-warning); /* #F59E0B */
+  --bc-sem-chip-hard-bg: var(--bc-color-state-error-surface);
+  --bc-sem-chip-hard-text: var(--bc-color-state-error); /* #E5484D */
+  --bc-sem-chip-neutral-bg: var(--bc-color-neutral-disabled-background);
+  --bc-sem-chip-neutral-text: var(--bc-color-neutral-text-secondary);
+  --bc-sem-chip-success-bg: var(--bc-color-state-success-surface);
+  --bc-sem-chip-success-text: var(--bc-color-state-success-text);
+  --bc-sem-chip-warning-bg: var(--bc-color-state-warning-surface);
+  --bc-sem-chip-warning-text: var(--bc-color-state-warning-text);
+  --bc-sem-chip-danger-bg: var(--bc-color-state-error-surface);
+  --bc-sem-chip-danger-text: var(--bc-color-state-error-text);
+  --bc-sem-chip-info-bg: var(--bc-color-state-info-surface);
+  --bc-sem-chip-info-text: var(--bc-color-state-info-text);
+  --bc-sem-chip-outline-bg: var(--bc-color-neutral-surface);
+  --bc-sem-chip-outline-text: var(--bc-color-neutral-text-secondary);
+  --bc-sem-chip-outline-border: var(--bc-color-neutral-border);
+  --bc-sem-chip-brand-text: var(--bc-color-neutral-surface);
+
+  /* ── Button fills & label ink ───────────────────────────────────────── */
+  --bc-sem-btn-primary-fill: var(--bc-gradient-cta);
+  --bc-sem-btn-primary-text: #ffffff;
+  --bc-sem-btn-action-fill: var(--bc-gradient-action);
+  --bc-sem-btn-action-text: #ffffff;
+  --bc-sem-btn-azure-fill: var(--bc-gradient-azure);
+  --bc-sem-btn-azure-text: #ffffff;
+  --bc-sem-btn-secondary-border: var(--bc-color-brand-sky-blue);
+  --bc-sem-btn-secondary-text: var(--bc-color-neutral-text-primary);
+  --bc-sem-btn-secondary-text-hover: var(--bc-color-brand-deep-ocean);
+  --bc-sem-btn-tertiary-text: var(--bc-color-brand-ocean-primary);
+  --bc-sem-btn-tertiary-text-hover: var(--bc-color-brand-deep-ocean);
+  --bc-sem-btn-link-text: var(--bc-color-brand-ocean-primary);
+  --bc-sem-btn-link-text-hover: var(--bc-color-brand-deep-ocean);
+  --bc-sem-btn-writing-fill: var(--bc-gradient-writing);
+  --bc-sem-btn-writing-text: #ffffff;
+  --bc-sem-btn-speaking-fill: var(--bc-gradient-speaking);
+  --bc-sem-btn-speaking-text: #ffffff;
+  --bc-sem-btn-destructive-fill: var(--bc-color-state-error);
+  --bc-sem-btn-destructive-text: #ffffff;
+  --bc-sem-btn-destructive-soft-fill: var(--bc-color-state-error-surface);
+  --bc-sem-btn-destructive-soft-text: var(--bc-color-state-error-text);
+  --bc-sem-btn-reading-fill: var(--bc-gradient-reading);
+  --bc-sem-btn-reading-text: var(--bc-color-neutral-text-primary);
+  --bc-sem-btn-disabled-fill: var(--bc-color-neutral-disabled-background);
+  --bc-sem-btn-disabled-text: var(--bc-color-neutral-disabled-text);
+
+  /* Practice — hero eyebrow (= Task1 chip), pagination */
+  --bc-sem-practice-eyebrow-bg: var(--bc-color-neutral-ice-background);
+  --bc-sem-practice-eyebrow-text: var(--bc-color-brand-ocean-primary);
+  --bc-sem-pagination-active-bg: var(--bc-color-brand-ocean-primary);
+  --bc-sem-pagination-active-text: #ffffff;
+  --bc-sem-pagination-inactive-text: var(--bc-color-brand-ocean-primary);
+  --bc-sem-pagination-border: var(--bc-color-neutral-border);
+
+  /* ── Skill accents (chips, icons, section labels) ───────────────────── */
+  --bc-sem-skill-listening: var(--bc-color-skill-listening); /* #10BBE8 */
+  --bc-sem-skill-reading: var(--bc-color-skill-reading); /* #20DDE3 */
+  --bc-sem-skill-writing: var(--bc-color-skill-writing); /* #FFA43A */
+  --bc-sem-skill-speaking: var(--bc-color-skill-speaking); /* #7067E8 */
+}
+
+/* ── Text utilities ───────────────────────────────────────────────────── */
+.bc-text-heading {
+  color: var(--bc-sem-text-heading);
+}
+.bc-text-body {
+  color: var(--bc-sem-text-body);
+}
+.bc-text-meta {
+  color: var(--bc-sem-text-meta);
+}
+.bc-text-placeholder {
+  color: var(--bc-sem-text-placeholder);
+}
+.bc-text-link {
+  color: var(--bc-sem-text-link);
+}
+.bc-text-link:hover {
+  color: var(--bc-sem-text-link-hover);
+}
+.bc-text-disabled {
+  color: var(--bc-sem-text-disabled);
+}
+
+/* ── Surface utilities ────────────────────────────────────────────────── */
+.bc-surface-page {
+  background-color: var(--bc-sem-surface-page);
+}
+.bc-surface-card {
+  background-color: var(--bc-sem-surface-card);
+}
+.bc-border-default {
+  border-color: var(--bc-sem-border-default);
+}
