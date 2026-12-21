@@ -4,11 +4,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions import (
+    AgentDisabledError,
     DomainError,
     InvalidStateTransitionError,
     NotFoundError,
     PermissionDeniedError,
+    PolicyStoreError,
     SodConflictBlockedError,
+    StaleRevisionError,
 )
 
 _STATUS_BY_ERROR: dict[type[DomainError], int] = {
@@ -16,6 +19,9 @@ _STATUS_BY_ERROR: dict[type[DomainError], int] = {
     PermissionDeniedError: 403,
     InvalidStateTransitionError: 409,
     SodConflictBlockedError: 409,
+    AgentDisabledError: 409,
+    StaleRevisionError: 409,
+    PolicyStoreError: 500,
 }
 
 

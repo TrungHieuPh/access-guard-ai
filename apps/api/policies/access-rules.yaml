@@ -1,0 +1,292 @@
+# Phiên bản 1 của bộ luật cấp quyền, dùng khi chưa có phiên bản nào được lưu ở POLICY_STORE_DIR.
+# Sau đó luật được sửa và duyệt trên màn hình Bộ luật; sửa file này không còn tác dụng với API đó.
+# sod-rules.md và role-access.md giải thích lý do và cách xử lý cho người đọc và cho AI;
+# tests/test_policy_catalog.py báo lỗi khi hai bên lệch nhau. File được kiểm tra ngay khi API khởi động.
+version: "1.0"
+
+# aliases: tên gọi khác của vai trò mà HR hay dùng, để Agent hiểu yêu cầu viết tự do.
+# Tên của một vai trò không được nằm trong tên vai trò khác, nếu không Agent phải hỏi lại.
+role_baselines:
+  - department: Engineering
+    title: Software Engineer
+    aliases: [kỹ sư phần mềm, lập trình viên]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group eng@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Engineering, permission: Editor}
+      - {system: GITHUB, resource: Org acme, permission: Member}
+      - {system: GITHUB, resource: Team engineering, permission: Write}
+      - {system: JIRA, resource: Project ENG, permission: Developer}
+  - department: Engineering
+    title: Tech Lead
+    aliases: [trưởng nhóm kỹ thuật]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group eng@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Engineering, permission: Editor}
+      - {system: GITHUB, resource: Org acme, permission: Member}
+      - {system: GITHUB, resource: Team engineering, permission: Write}
+      - {system: GITHUB, resource: Product repos, permission: Maintain}
+      - {system: JIRA, resource: Project ENG, permission: Project Admin}
+  - department: Finance
+    title: Accountant
+    aliases: [kế toán viên, nhân viên kế toán]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group finance@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Finance, permission: Editor}
+      - {system: JIRA, resource: Project FIN, permission: User}
+      - {system: ERP, resource: AP, permission: Create Vendor Invoice}
+  - department: Finance
+    title: Finance Manager
+    aliases: [trưởng phòng tài chính, quản lý tài chính]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group finance@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Group managers@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Finance, permission: Manager}
+      - {system: JIRA, resource: Project FIN, permission: Project Admin}
+      - {system: ERP, resource: AP, permission: Approve Payment}
+      - {system: ERP, resource: GL, permission: View Reports}
+  - department: HR
+    title: HR Specialist
+    aliases: [chuyên viên nhân sự]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group hr@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive HR-Confidential, permission: Editor}
+      - {system: JIRA, resource: Project HR, permission: User}
+      - {system: ERP, resource: HR, permission: Employee Record Edit}
+      - {system: ERP, resource: Payroll, permission: View}
+  - department: IT
+    title: IT Administrator
+    aliases: [quản trị hệ thống, quản trị viên IT]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Admin Console, permission: User Management Admin}
+      - {system: GITHUB, resource: Org acme, permission: Owner}
+      - {system: JIRA, resource: JIRA, permission: Administrator}
+      - {system: ERP, resource: Admin, permission: User Admin}
+  - department: Engineering
+    title: QA Engineer
+    aliases: [kỹ sư kiểm thử, nhân viên kiểm thử, tester]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group eng@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Engineering, permission: Editor}
+      - {system: GITHUB, resource: Org acme, permission: Member}
+      - {system: GITHUB, resource: Team engineering, permission: Triage}
+      - {system: JIRA, resource: Project ENG, permission: Developer}
+  - department: Engineering
+    title: DevOps Engineer
+    aliases: [kỹ sư vận hành, kỹ sư DevOps]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group eng@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Engineering, permission: Editor}
+      - {system: GITHUB, resource: Org acme, permission: Member}
+      - {system: GITHUB, resource: Team platform, permission: Write}
+      - {system: GITHUB, resource: Production environment, permission: Deploy}
+      - {system: JIRA, resource: Project OPS, permission: Project Admin}
+  - department: Finance
+    title: General Ledger Specialist
+    aliases: [kế toán tổng hợp]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group finance@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Finance, permission: Editor}
+      - {system: JIRA, resource: Project FIN, permission: User}
+      - {system: ERP, resource: GL, permission: Post Journal}
+      - {system: ERP, resource: GL, permission: View Reports}
+  - department: Finance
+    title: Financial Controller
+    aliases: [kế toán trưởng, trưởng phòng kế toán]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group finance@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Finance, permission: Editor}
+      - {system: GOOGLE_WORKSPACE, resource: Group managers@, permission: Member}
+      - {system: JIRA, resource: Project FIN, permission: Project Admin}
+      - {system: ERP, resource: GL, permission: Approve Journal}
+      - {system: ERP, resource: GL, permission: View Reports}
+      - {system: ERP, resource: Payroll, permission: Approve Payroll}
+  - department: Finance
+    title: Payroll Specialist
+    aliases: [chuyên viên tiền lương, kế toán lương]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group finance@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Finance, permission: Editor}
+      - {system: JIRA, resource: Project FIN, permission: User}
+      - {system: ERP, resource: HR, permission: Employee Record View}
+      - {system: ERP, resource: Payroll, permission: Run/Edit}
+  - department: HR
+    title: Recruiter
+    aliases: [chuyên viên tuyển dụng, nhân viên tuyển dụng]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group hr@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Recruitment, permission: Editor}
+      - {system: JIRA, resource: Project HR, permission: User}
+      - {system: ERP, resource: HR, permission: Candidate Record Edit}
+  - department: IT
+    title: IT Helpdesk
+    aliases: [nhân viên hỗ trợ IT, kỹ thuật viên IT]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group it@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Admin Console, permission: Help Desk Admin}
+      - {system: JIRA, resource: Project IT, permission: Agent}
+  - department: Procurement
+    title: Procurement Officer
+    aliases: [nhân viên mua hàng, chuyên viên mua hàng]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group procurement@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Procurement, permission: Editor}
+      - {system: JIRA, resource: Project PRO, permission: User}
+      - {system: ERP, resource: Vendor, permission: Vendor Master Edit}
+      - {system: ERP, resource: PO, permission: Create Purchase Order}
+  - department: Procurement
+    title: Procurement Manager
+    aliases: [trưởng phòng mua hàng, quản lý mua hàng]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group procurement@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Procurement, permission: Editor}
+      - {system: GOOGLE_WORKSPACE, resource: Group managers@, permission: Member}
+      - {system: JIRA, resource: Project PRO, permission: Project Admin}
+      - {system: ERP, resource: PO, permission: Approve Purchase Order}
+  - department: Sales
+    title: Sales Executive
+    aliases: [nhân viên kinh doanh, chuyên viên kinh doanh]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group sales@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Sales, permission: Editor}
+      - {system: JIRA, resource: Project SAL, permission: User}
+      - {system: ERP, resource: SO, permission: Create Sales Order}
+  - department: Marketing
+    title: Marketing Specialist
+    aliases: [nhân viên marketing, chuyên viên marketing]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group marketing@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Marketing, permission: Editor}
+      - {system: JIRA, resource: Project MKT, permission: User}
+  - department: Audit
+    title: Internal Auditor
+    aliases: [kiểm toán viên nội bộ, chuyên viên kiểm toán]
+    permissions:
+      - {system: GOOGLE_WORKSPACE, resource: Account, permission: User}
+      - {system: GOOGLE_WORKSPACE, resource: Group audit@, permission: Member}
+      - {system: GOOGLE_WORKSPACE, resource: Shared Drive Audit, permission: Editor}
+      - {system: JIRA, resource: Project AUD, permission: User}
+      - {system: ERP, resource: Audit Trail, permission: View}
+      - {system: ERP, resource: AP, permission: View Reports}
+      - {system: ERP, resource: GL, permission: View Reports}
+
+# Quyền nhạy cảm (role-access.md § 3): khớp theo permission hoặc theo resource.
+high_risk_entitlements:
+  - {system: GITHUB, permission: Owner}
+  - {system: GITHUB, permission: Admin}
+  - {system: JIRA, permission: Administrator}
+  - {system: ERP, permission: Approve Payment}
+  - {system: ERP, permission: Run/Edit}
+  - {system: ERP, permission: User Admin}
+  - {system: GOOGLE_WORKSPACE, resource: Admin Console}
+  - {system: GOOGLE_WORKSPACE, resource: Shared Drive HR-Confidential}
+  - {system: ERP, permission: Vendor Master Edit}
+  - {system: ERP, permission: Approve Purchase Order}
+  - {system: ERP, permission: Approve Journal}
+  - {system: ERP, permission: Approve Payroll}
+  - {system: GITHUB, resource: Branch protection}
+  - {system: GITHUB, resource: Production environment}
+  - {system: GOOGLE_WORKSPACE, resource: Shared Drive Audit}
+
+# Hai vế first/second không được cùng tồn tại trên một nhân sự. Mức CRITICAL chặn thực thi, kể cả với IT_ADMIN.
+sod_rules:
+  - rule_id: SOD-001
+    severity: CRITICAL
+    title: Tạo hóa đơn nhà cung cấp và duyệt thanh toán
+    first: {system: ERP, resources: [AP], permission: Create Vendor Invoice}
+    second: {system: ERP, resources: [AP], permission: Approve Payment}
+    risk: Một người có thể tự tạo hóa đơn nhà cung cấp giả rồi tự duyệt chi tiền mà không ai khác kiểm soát.
+    remediation: Thu hồi Create Vendor Invoice khi nhận Approve Payment; bàn giao hóa đơn nháp cho người khác.
+  - rule_id: SOD-002
+    severity: CRITICAL
+    title: Sửa hồ sơ nhân sự và chạy lương
+    first: {system: ERP, resources: [HR], permission: Employee Record Edit}
+    second: {system: ERP, resources: [Payroll], permission: Run/Edit}
+    risk: Có thể tạo nhân viên ma hoặc sửa mức lương rồi tự chạy bảng lương.
+    remediation: "Thu hồi Payroll: Run/Edit; việc chạy lương thuộc bộ phận Finance."
+  - rule_id: SOD-003
+    severity: HIGH
+    title: Viết code và tự duyệt lên production
+    first: {system: GITHUB, resources: [Team engineering], permission: Write}
+    second: {system: GITHUB, resources: [Branch protection], permission: Bypass}
+    risk: Code chưa được người khác review có thể đi thẳng lên production.
+    remediation: Bỏ quyền bypass branch protection; yêu cầu tối thiểu 1 reviewer khác.
+  - rule_id: SOD-004
+    severity: CRITICAL
+    title: Quản trị người dùng ERP và quyền nghiệp vụ tài chính
+    first: {system: ERP, resources: [Admin], permission: User Admin}
+    second: {system: ERP, resources: [AP, GL], excluded_permissions: [View Reports]}
+    risk: Người quản trị có thể tự cấp thêm quyền tài chính cho mình rồi giao dịch.
+    remediation: Tách quyền User Admin và quyền nghiệp vụ tài chính cho hai người khác nhau.
+  - rule_id: SOD-005
+    severity: MEDIUM
+    title: Quản trị Workspace và dữ liệu HR mật
+    first: {system: GOOGLE_WORKSPACE, resources: [Admin Console], permission: Super Admin}
+    second: {system: GOOGLE_WORKSPACE, resources: [Shared Drive HR-Confidential]}
+    risk: Tập trung quá nhiều quyền truy cập dữ liệu cá nhân nhạy cảm vào một người.
+    remediation: Cung cấp lý do nghiệp vụ hoặc bỏ một trong hai quyền.
+  - rule_id: SOD-006
+    severity: HIGH
+    title: Quản lý nhà cung cấp và tạo hóa đơn
+    first: {system: ERP, resources: [Vendor], permission: Vendor Master Edit}
+    second: {system: ERP, resources: [AP], permission: Create Vendor Invoice}
+    risk: Có thể lập nhà cung cấp khống rồi tự nhập hóa đơn cho nhà cung cấp đó.
+    remediation: Giữ việc nhập nhà cung cấp ở bộ phận mua hàng và việc nhập hóa đơn ở kế toán.
+  - rule_id: SOD-007
+    severity: CRITICAL
+    title: Quản lý nhà cung cấp và duyệt thanh toán
+    first: {system: ERP, resources: [Vendor], permission: Vendor Master Edit}
+    second: {system: ERP, resources: [AP], permission: Approve Payment}
+    risk: Có thể đổi số tài khoản ngân hàng của nhà cung cấp rồi tự duyệt chi tiền vào tài khoản đó.
+    remediation: Thu hồi Vendor Master Edit trước khi cấp Approve Payment.
+  - rule_id: SOD-008
+    severity: HIGH
+    title: Tạo và duyệt đơn mua hàng
+    first: {system: ERP, resources: [PO], permission: Create Purchase Order}
+    second: {system: ERP, resources: [PO], permission: Approve Purchase Order}
+    risk: Một người có thể tự đặt mua rồi tự duyệt, bỏ qua bước so sánh giá và kiểm tra ngân sách.
+    remediation: Thu hồi Create Purchase Order khi nhận quyền duyệt; bàn giao đơn đang mở cho người khác.
+  - rule_id: SOD-009
+    severity: CRITICAL
+    title: Ghi và duyệt bút toán sổ cái
+    first: {system: ERP, resources: [GL], permission: Post Journal}
+    second: {system: ERP, resources: [GL], permission: Approve Journal}
+    risk: Có thể tự ghi bút toán sai rồi tự duyệt, làm sai lệch báo cáo tài chính.
+    remediation: Tách người ghi bút toán và người duyệt bút toán.
+  - rule_id: SOD-010
+    severity: CRITICAL
+    title: Chạy lương và duyệt bảng lương
+    first: {system: ERP, resources: [Payroll], permission: Run/Edit}
+    second: {system: ERP, resources: [Payroll], permission: Approve Payroll}
+    risk: Có thể tự sửa số tiền trong bảng lương rồi tự duyệt chi lương.
+    remediation: Người chạy lương không được giữ Approve Payroll; giao việc duyệt cho kế toán trưởng.
+  - rule_id: SOD-011
+    severity: HIGH
+    title: Viết code sản phẩm và triển khai production
+    first: {system: GITHUB, resources: [Team engineering], permission: Write}
+    second: {system: GITHUB, resources: [Production environment], permission: Deploy}
+    risk: Một người có thể đưa thay đổi của chính mình lên production mà không ai kiểm tra.
+    remediation: Thu hồi Write trên team engineering, hoặc bắt buộc người khác duyệt mỗi lần triển khai.
+  - rule_id: SOD-012
+    severity: HIGH
+    title: Kiểm toán nội bộ và giao dịch tài chính
+    first: {system: ERP, resources: [Audit Trail], permission: View}
+    second: {system: ERP, resources: [AP, GL], excluded_permissions: [View Reports]}
+    risk: Kiểm toán viên mất tính độc lập nếu phải kiểm tra giao dịch do chính mình thực hiện.
+    remediation: Thu hồi mọi quyền ghi hoặc duyệt trong AP và GL trước khi nhận vai trò kiểm toán.

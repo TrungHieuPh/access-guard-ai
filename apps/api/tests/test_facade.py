@@ -68,6 +68,7 @@ async def test_offboarding_flow_executes_then_rolls_back(
     assert await _held_permissions(container, "E003") == HOLDINGS["E003"]
 
     assert await _audit_actions(container) == [
+        "DRIFT_SCAN",
         "CREATE_REQUEST",
         "RUN_DRY_RUN",
         "SUBMIT_FOR_APPROVAL",
@@ -164,7 +165,7 @@ async def test_audit_log_is_hash_chained_and_detects_tampering(
     await container.facade.approve_and_execute(pending.id, actor=it_admin)
     entries = list(reversed(await container.audit_logs.list_newest_first()))
 
-    assert len(entries) == 4
+    assert len(entries) == 5  # startup DRIFT_SCAN + create, dry-run, submit, execute
     assert is_audit_chain_intact(entries)
     assert entries[1].prev_hash == entries[0].hash
 

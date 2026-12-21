@@ -5,6 +5,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
+# Access rule versions written by the API at runtime
+apps/api/data/
+
 # Env / secrets
 .env
 .env.*

@@ -16,14 +16,8 @@ from app.core.enums import (
 )
 from app.schemas.account import AccountPermissionSchema, PlannedChangeSchema
 from app.schemas.explanation import AiExplanationSchema
+from app.schemas.job_role import JobRoleSchema
 from app.services.commands.report_builder import DryRunReport
-
-
-class JobRoleSchema(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    department: str
-    title: str
 
 
 class EmployeeSchema(BaseModel):

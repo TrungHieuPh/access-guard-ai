@@ -2,6 +2,8 @@
 
 Mã chính sách: POL-RBAC-01 · Phiên bản: 1.0 · Chủ sở hữu: IT Security
 
+> File này mô tả bộ luật gốc (`access-rules.yaml`); sửa bộ luật gốc thì sửa cả hai. Luật đang hiệu lực xem và sửa ở màn hình Bộ luật.
+
 ## 1. Nguyên tắc chung
 
 - Quyền được cấp theo **phòng ban + chức danh**, không cấp theo từng cá nhân.
@@ -63,11 +65,119 @@ Như Software Engineer, cộng thêm:
 | Jira | Jira Administrator |
 | ERP | Quản trị người dùng (User Admin), **không** có quyền nghiệp vụ tài chính |
 
+### 2.7. Engineering / QA Engineer
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group eng@` (Member); `Shared Drive Engineering` (Editor) |
+| GitHub | `Org acme` (Member); `Team engineering` (Triage) |
+| Jira | `Project ENG` (Developer) |
+| ERP | Không có quyền |
+
+### 2.8. Engineering / DevOps Engineer
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group eng@` (Member); `Shared Drive Engineering` (Editor) |
+| GitHub | `Org acme` (Member); `Team platform` (Write); `Production environment` (Deploy) |
+| Jira | `Project OPS` (Project Admin) |
+| ERP | Không có quyền |
+
+### 2.9. Finance / General Ledger Specialist
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group finance@` (Member); `Shared Drive Finance` (Editor) |
+| GitHub | Không có quyền |
+| Jira | `Project FIN` (User) |
+| ERP | `GL` (Post Journal); `GL` (View Reports) |
+
+### 2.10. Finance / Financial Controller
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group finance@` (Member); `Shared Drive Finance` (Editor); `Group managers@` (Member) |
+| GitHub | Không có quyền |
+| Jira | `Project FIN` (Project Admin) |
+| ERP | `GL` (Approve Journal); `GL` (View Reports); `Payroll` (Approve Payroll) |
+
+### 2.11. Finance / Payroll Specialist
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group finance@` (Member); `Shared Drive Finance` (Editor) |
+| GitHub | Không có quyền |
+| Jira | `Project FIN` (User) |
+| ERP | `HR` (Employee Record View); `Payroll` (Run/Edit) |
+
+### 2.12. HR / Recruiter
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group hr@` (Member); `Shared Drive Recruitment` (Editor) |
+| GitHub | Không có quyền |
+| Jira | `Project HR` (User) |
+| ERP | `HR` (Candidate Record Edit) |
+
+### 2.13. IT / IT Helpdesk
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group it@` (Member); `Admin Console` (Help Desk Admin) |
+| GitHub | Không có quyền |
+| Jira | `Project IT` (Agent) |
+| ERP | Không có quyền |
+
+### 2.14. Procurement / Procurement Officer
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group procurement@` (Member); `Shared Drive Procurement` (Editor) |
+| GitHub | Không có quyền |
+| Jira | `Project PRO` (User) |
+| ERP | `Vendor` (Vendor Master Edit); `PO` (Create Purchase Order) |
+
+### 2.15. Procurement / Procurement Manager
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group procurement@` (Member); `Shared Drive Procurement` (Editor); `Group managers@` (Member) |
+| GitHub | Không có quyền |
+| Jira | `Project PRO` (Project Admin) |
+| ERP | `PO` (Approve Purchase Order) |
+
+### 2.16. Sales / Sales Executive
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group sales@` (Member); `Shared Drive Sales` (Editor) |
+| GitHub | Không có quyền |
+| Jira | `Project SAL` (User) |
+| ERP | `SO` (Create Sales Order) |
+
+### 2.17. Marketing / Marketing Specialist
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group marketing@` (Member); `Shared Drive Marketing` (Editor) |
+| GitHub | Không có quyền |
+| Jira | `Project MKT` (User) |
+| ERP | Không có quyền |
+
+### 2.18. Audit / Internal Auditor
+
+| Hệ thống | Quyền |
+|---|---|
+| Google Workspace | `Account` (User); `Group audit@` (Member); `Shared Drive Audit` (Editor) |
+| GitHub | Không có quyền |
+| Jira | `Project AUD` (User) |
+| ERP | `Audit Trail` (View); `AP` (View Reports); `GL` (View Reports) |
+
 ## 3. Quyền nhạy cảm (High-Risk Entitlements)
 
 Các quyền sau luôn phải qua **HITL approval của IT_ADMIN**, kể cả khi nằm trong baseline:
 
-- GitHub: Org Owner, Admin trên bất kỳ repo nào.
-- Google Workspace: bất kỳ vai trò Admin Console nào; Shared Drive `HR-Confidential`.
-- ERP: Approve Payment, Payroll Edit, User Admin.
+- GitHub: Org Owner, Admin trên bất kỳ repo nào; Branch protection; Production environment.
+- Google Workspace: bất kỳ vai trò Admin Console nào; Shared Drive `HR-Confidential` và `Audit`.
+- ERP: Approve Payment, Payroll Edit, User Admin, Vendor Master Edit, Approve Purchase Order, Approve Journal, Approve Payroll.
 - Jira: Jira Administrator.

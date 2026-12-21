@@ -8,8 +8,8 @@ from app.services.rule_engine.role_baseline import (
     annotate_planned_changes,
     resolve_target_permissions,
 )
-from app.services.rule_engine.sod import evaluate_sod_conflicts
 from app.services.seed import ACCOUNTANT, FINANCE_MANAGER, HOLDINGS, HR_SPECIALIST, ROLE_BASELINES
+from tests.helpers import find_seed_conflicts
 
 
 def _erp(resource: str, permission: str) -> AccountPermissionSchema:
@@ -21,7 +21,7 @@ APPROVE_PAYMENT = _erp("AP", "Approve Payment")
 
 
 def test_sod_001_blocks_invoice_creation_plus_payment_approval() -> None:
-    violations = evaluate_sod_conflicts(frozenset({CREATE_INVOICE, APPROVE_PAYMENT}))
+    violations = find_seed_conflicts(frozenset({CREATE_INVOICE, APPROVE_PAYMENT}))
 
     assert [v.rule_id for v in violations] == ["SOD-001"]
     assert violations[0].severity is Severity.CRITICAL
@@ -31,24 +31,22 @@ def test_sod_001_blocks_invoice_creation_plus_payment_approval() -> None:
 
 def test_role_baselines_are_free_of_sod_conflicts() -> None:
     for job_role, baseline in ROLE_BASELINES.items():
-        assert evaluate_sod_conflicts(baseline) == [], job_role
+        assert find_seed_conflicts(baseline) == [], job_role
 
 
 def test_sod_004_ignores_read_only_finance_permission() -> None:
     user_admin = _erp("Admin", "User Admin")
 
-    assert evaluate_sod_conflicts(frozenset({user_admin, _erp("GL", "View Reports")})) == []
-    assert [v.rule_id for v in evaluate_sod_conflicts(frozenset({user_admin, _erp("GL", "Post Journal")}))] == [
-        "SOD-004"
-    ]
+    assert find_seed_conflicts(frozenset({user_admin, _erp("GL", "View Reports")})) == []
+    assert [v.rule_id for v in find_seed_conflicts(frozenset({user_admin, _erp("GL", "Post Journal")}))] == ["SOD-004"]
 
 
 def test_sod_002_detects_seeded_payroll_drift() -> None:
-    assert [v.rule_id for v in evaluate_sod_conflicts(HOLDINGS["E005"])] == ["SOD-002"]
+    assert [v.rule_id for v in find_seed_conflicts(HOLDINGS["E005"])] == ["SOD-002"]
 
 
 def test_single_permission_never_conflicts_with_itself() -> None:
-    assert evaluate_sod_conflicts(frozenset({_erp("AP", "Post Invoice")})) == []
+    assert find_seed_conflicts(frozenset({_erp("AP", "Post Invoice")})) == []
 
 
 def test_offboarding_targets_nothing() -> None:
@@ -63,7 +61,7 @@ def test_transfer_without_handover_targets_only_new_baseline() -> None:
     )
 
     assert target == ROLE_BASELINES[FINANCE_MANAGER]
-    assert evaluate_sod_conflicts(target) == []
+    assert find_seed_conflicts(target) == []
 
 
 def test_transfer_with_handover_keeps_old_access_and_triggers_sod_001() -> None:
@@ -72,7 +70,7 @@ def test_transfer_with_handover_keeps_old_access_and_triggers_sod_001() -> None:
     )
 
     assert CREATE_INVOICE in target and APPROVE_PAYMENT in target
-    assert [v.rule_id for v in evaluate_sod_conflicts(target)] == ["SOD-001"]
+    assert [v.rule_id for v in find_seed_conflicts(target)] == ["SOD-001"]
 
 
 def test_annotations_mark_handover_keeps_and_drift_revokes() -> None:
