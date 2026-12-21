@@ -1,10 +1,9 @@
 """Access rules: read them, draft a change, preview its impact, and have a second person approve it."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 
 from app.api.deps import CurrentActor, Policy, get_current_actor
+from app.schemas.page import Page, PageParams
 from app.schemas.policy_version import (
     ApprovePolicyInput,
     PolicyImpactSchema,
@@ -16,9 +15,6 @@ from app.schemas.policy_version import (
     SavePolicyDraftInput,
 )
 
-DEFAULT_VERSION_LIMIT = 50
-MAX_VERSION_LIMIT = 100
-
 router = APIRouter(prefix="/policy", tags=["policy"], dependencies=[Depends(get_current_actor)])
 
 
@@ -28,10 +24,8 @@ async def get_policy_overview(policy: Policy, actor: CurrentActor) -> PolicyOver
 
 
 @router.get("/versions")
-async def list_policy_versions(
-    policy: Policy, limit: Annotated[int, Query(ge=1, le=MAX_VERSION_LIMIT)] = DEFAULT_VERSION_LIMIT
-) -> list[PolicyVersionSummarySchema]:
-    return await policy.list_versions(limit=limit)
+async def list_policy_versions(policy: Policy, query: PageParams) -> Page[PolicyVersionSummarySchema]:
+    return await policy.list_versions(query)
 
 
 @router.get("/versions/{number}")

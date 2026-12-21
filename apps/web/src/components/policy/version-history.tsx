@@ -12,8 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
 import { NO_VALUE } from "@/lib/labels";
-import type { PolicyVersion, PolicyVersionSummary } from "@/lib/types";
+import type { Page, PageQuery, PolicyVersion, PolicyVersionSummary } from "@/lib/types";
 import { useFormatDateTime } from "@/lib/use-format-date-time";
+import { usePagedList } from "@/lib/use-paged-list";
 
 import { PolicyChanges } from "./policy-changes";
 import { PolicyRules } from "./policy-rules";
@@ -22,6 +23,11 @@ import { PolicyStatusBadge } from "./policy-status-badge";
 type VersionRow = PolicyVersionSummary & { id: string };
 
 const col = columnHelper<VersionRow>();
+
+async function listVersionRows(query: PageQuery): Promise<Page<VersionRow>> {
+  const page = await api.listPolicyVersions(query);
+  return { ...page, items: page.items.map((version) => ({ ...version, id: String(version.number) })) };
+}
 
 /** Names wrap so that every column fits a laptop screen. */
 function PersonName({ name }: { name: string }) {
@@ -139,14 +145,15 @@ export function VersionHistory(props: VersionHistoryProps) {
   const t = useTranslations("accessPolicy.history");
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
   const columns = useVersionColumns(setSelectedNumber);
-  const { data, isPending, error } = useQuery({ queryKey: ["policy-versions"], queryFn: api.listPolicyVersions });
-  const rows = useMemo(() => data?.map((version) => ({ ...version, id: String(version.number) })), [data]);
+  const list = usePagedList({ queryKey: "policy-versions", fetchPage: listVersionRows });
   return (
     <>
-      <QueryState isPending={isPending} error={error} />
-      {rows && (
-        <DataTable columns={columns} data={rows} empty={{ title: t("emptyTitle"), description: t("emptyDescription") }} />
-      )}
+      <DataTable
+        columns={columns}
+        list={list}
+        searchPlaceholder={t("search")}
+        empty={{ title: t("emptyTitle"), description: t("emptyDescription") }}
+      />
       <Sheet open={selectedNumber !== null} onOpenChange={(isOpen) => !isOpen && setSelectedNumber(null)}>
         <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
           {selectedNumber !== null && (

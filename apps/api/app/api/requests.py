@@ -2,20 +2,37 @@
 
 from fastapi import APIRouter, Depends, status
 
-from app.api.deps import CurrentActor, Facade, get_current_actor
+from app.api.deps import CurrentActor, Facade, RequestBatches, get_current_actor
+from app.schemas.page import Page, PageParams
 from app.schemas.request import AccessRequestSchema, CreateRequestInput
+from app.schemas.request_batch import RequestBatchInput, RequestBatchResultSchema
 
 router = APIRouter(prefix="/requests", tags=["requests"], dependencies=[Depends(get_current_actor)])
 
 
 @router.get("")
-async def list_requests(facade: Facade) -> list[AccessRequestSchema]:
-    return await facade.list_requests()
+async def list_requests(facade: Facade, query: PageParams) -> Page[AccessRequestSchema]:
+    return await facade.list_requests(query)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_request(request_input: CreateRequestInput, facade: Facade, actor: CurrentActor) -> AccessRequestSchema:
     return await facade.create_request(request_input, actor=actor)
+
+
+# Declared before the "/{request_id}/..." routes: "batch" is not a request id.
+@router.post("/batch/submit")
+async def submit_batch(
+    batch: RequestBatchInput, batches: RequestBatches, actor: CurrentActor
+) -> list[RequestBatchResultSchema]:
+    return await batches.submit(batch.request_ids, actor=actor)
+
+
+@router.post("/batch/approve")
+async def approve_batch(
+    batch: RequestBatchInput, batches: RequestBatches, actor: CurrentActor
+) -> list[RequestBatchResultSchema]:
+    return await batches.approve(batch.request_ids, actor=actor)
 
 
 @router.get("/{request_id}")

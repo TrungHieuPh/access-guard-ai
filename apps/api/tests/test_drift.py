@@ -19,6 +19,7 @@ from app.schemas.request import EmployeeSchema
 from app.services.policy_catalog import get_seed_policy
 from app.services.rule_engine.drift import detect_access_drift
 from app.services.seed import EMPLOYEES, HOLDINGS, HR_SPECIALIST, ROLE_BASELINES, SOFTWARE_ENGINEER
+from tests.helpers import EVERYTHING
 
 GITHUB_ADMIN = AccountPermissionSchema(system=SystemType.GITHUB, resource="acme/payments-service", permission="Admin")
 JIRA_USER = AccountPermissionSchema(system=SystemType.JIRA, resource="Project FIN", permission="User")
@@ -30,7 +31,7 @@ def _employee(employee_id: str, status: EmployeeStatus = EmployeeStatus.ACTIVE) 
 
 
 async def _alert_by(container: ServiceContainer, employee_id: str, system: SystemType) -> DriftAlertSchema:
-    alerts = await container.facade.list_alerts()
+    alerts = (await container.facade.list_alerts(EVERYTHING)).items
     return next(a for a in alerts if a.employee.id == employee_id and a.system is system and a.is_open)
 
 
@@ -84,11 +85,11 @@ def test_holding_exactly_the_baseline_is_not_drift() -> None:
 
 # ---- facade: alert lifecycle -----------------------------------------------
 async def test_startup_scan_opens_alerts_and_is_audited(container: ServiceContainer) -> None:
-    alerts = await container.facade.list_alerts()
+    alerts = (await container.facade.list_alerts(EVERYTHING)).items
 
     assert [a.id for a in alerts] == ["ALT-01", "ALT-02", "ALT-03"]
     assert all(a.status is AlertStatus.OPEN for a in alerts)
-    logs = await container.audit_logs.list_newest_first()
+    logs = (await container.audit_logs.list_page(EVERYTHING)).items
     assert [entry.action for entry in logs] == ["DRIFT_SCAN"]
     assert logs[0].actor_role == "SYSTEM"
 
@@ -109,7 +110,7 @@ async def test_remediating_a_ghost_account_offboards_and_resolves_both_alerts(
 
     assert request.type is RequestType.OFFBOARDING
     assert request.status is RequestStatus.DRAFT
-    ghost_alerts = [a for a in await facade.list_alerts() if a.employee.id == "E004"]
+    ghost_alerts = [a for a in (await facade.list_alerts(EVERYTHING)).items if a.employee.id == "E004"]
     assert {(a.status, a.remediation_request_id) for a in ghost_alerts} == {(AlertStatus.REMEDIATING, request.id)}
     assert (await facade.remediate_alert(github_alert.id, actor=hr_manager)).id == request.id  # idempotent
 
@@ -117,7 +118,7 @@ async def test_remediating_a_ghost_account_offboards_and_resolves_both_alerts(
     await facade.submit_request(request.id, actor=hr_manager)
     await facade.approve_and_execute(request.id, actor=it_admin)
 
-    ghost_alerts = [a for a in await facade.list_alerts() if a.employee.id == "E004"]
+    ghost_alerts = [a for a in (await facade.list_alerts(EVERYTHING)).items if a.employee.id == "E004"]
     assert {a.status for a in ghost_alerts} == {AlertStatus.RESOLVED}
 
 
@@ -166,7 +167,7 @@ def test_alerts_over_http_match_the_frontend_contract(container: ServiceContaine
             token = client.post("/auth/login", json={"role": Role.HR_MANAGER}).json()["token"]
             headers = {"Authorization": f"Bearer {token}"}
 
-            alerts = client.get("/alerts", headers=headers).json()
+            alerts = client.get("/alerts", headers=headers).json()["items"]
             created = client.post(f"/alerts/{alerts[0]['id']}/remediate", headers=headers)
             missing = client.post("/alerts/ALT-99/remediate", headers=headers)
             unauthenticated = client.get("/alerts")

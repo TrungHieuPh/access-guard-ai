@@ -49,6 +49,10 @@
     "next": "Next page",
     "last": "Last page"
   },
+  "search": {
+    "noResultsTitle": "No results",
+    "noResultsDescription": "Try another search, or clear the search box to see everything."
+  },
   "login": {
     "title": "ITOPS-19 Access Provisioning",
     "subtitle": "Pick a demo role to sign in.",
@@ -85,12 +89,26 @@
       "roleChangeArrow": "moves to",
       "status": "Status",
       "createdAt": "Created"
+    },
+    "search": "Search by request ID, employee name or email",
+    "sodConflict": "SoD conflict",
+    "batch": {
+      "select": "Select {id}, {name}",
+      "selectPage": "Select every request without a conflict on this page",
+      "approve": "Approve selected ({count})",
+      "clear": "Clear selection",
+      "confirmTitle": "Approve and execute the selected requests ({count})?",
+      "confirmDescription": "Access changes on the real systems for: {names}. Each request has its own audit log and can be rolled back on its own.",
+      "failed": "Could not approve",
+      "approved": "Approved and executed: {count}.",
+      "notApproved": "Not approved: {count}",
+      "notApprovedReason": "{name} ({id}): {reason}"
     }
   },
   "requestForm": {
     "title": "New request",
     "description": "The request is saved as DRAFT. Nothing changes on the real systems until IT_ADMIN approves it.",
-    "lookupError": "Could not load employees and roles",
+    "lookupError": "Could not load the roles",
     "type": "Request type",
     "employee": "Employee",
     "employeePlaceholder": "Select an employee",
@@ -116,7 +134,12 @@
       "employeeRequired": "Select an employee",
       "reasonTooLong": "At most {max} characters",
       "roleRequired": "Select the new department and title"
-    }
+    },
+    "employeeSearch": "Enter a name, email or employee ID",
+    "employeeNoMatch": "No employee matches.",
+    "employeeMoreMatches": "{count, number} more match. Keep typing to narrow the list.",
+    "terminated": "Left",
+    "employeeDetail": "{role}, {email}"
   },
   "requestDetail": {
     "backToList": "All requests",
@@ -174,7 +197,8 @@
     "detectedAt": "Detected at {at}.",
     "resolved": "Resolved",
     "viewRequest": "View {id}",
-    "remediate": "Create revoke request"
+    "remediate": "Create revoke request",
+    "search": "Search by employee, system or permission"
   },
   "auditLogs": {
     "title": "Audit log",
@@ -190,7 +214,8 @@
       "request": "Request",
       "detail": "Detail",
       "hash": "Hash"
-    }
+    },
+    "search": "Search by person, action or request ID"
   },
   "aiExplanation": {
     "title": "AI explanation",
@@ -223,10 +248,10 @@
   },
   "assistant": {
     "title": "Access assistant",
-    "description": "Describe the request in your own words. The agent looks up HR data, checks the rules and creates a draft. People still submit and execute it.",
+    "description": "Describe the request in your own words, for one person or several. The agent looks up HR data, checks the rules and creates a draft per person. People still submit and execute them.",
     "message": "Your request",
-    "messagePlaceholder": "Example: Move Lê Minh Châu to Finance Manager and keep the old access for 30 days to hand over",
-    "messageHint": "Give the employee's name, what should happen and the new role, if any.",
+    "messagePlaceholder": "Example: Move @Lê Minh Châu to Finance Manager, offboard @Hoàng Gia Huy",
+    "messageHint": "Type @ to pick people, or paste a list of employee IDs. Each person can move to a different role.",
     "messageLength": "Enter {min} to {max} characters",
     "submit": "Send to agent",
     "running": "The agent is looking up data and checking the rules…",
@@ -241,7 +266,8 @@
       "DRAFT_CREATED": "Draft created",
       "PROPOSED": "Proposal",
       "NEEDS_CLARIFICATION": "Needs details",
-      "BLOCKED": "Blocked by rules"
+      "BLOCKED": "Blocked by rules",
+      "NO_CHANGE": "No change"
     },
     "engine": {
       "LLM": "LLM",
@@ -250,31 +276,26 @@
     "fallback": "The LLM did not finish, so this run used the rule-based parser.",
     "summary": "{type}: {name}",
     "duration": "{seconds} s",
-    "avoidedTitle": "Old access is no longer kept",
     "avoidedDescription": "Holding the old and new access together breaks {rules}. This proposal revokes the old access when the new access is granted. A second dry-run no longer shows those conflicts.",
     "blockedDescription": "The agent created no draft because the Rule Engine found a CRITICAL conflict.",
     "clarificationTitle": "The agent needs more details",
     "clarification": {
       "REQUEST_TYPE_UNCLEAR": "It is unclear whether this is a new hire, a role change or a departure.",
-      "EMPLOYEE_NOT_FOUND": "This person is not in the HR data. Check the full name.",
-      "EMPLOYEE_AMBIGUOUS": "Several people match this name. Give the full name.",
-      "EMPLOYEE_TERMINATED": "This person has left the company, so their role cannot change.",
-      "ROLE_UNCLEAR": "The new role is unclear. Pick one of the roles below."
+      "EMPLOYEE_NOT_FOUND": "This person is not in the HR data. Check the name or ID.",
+      "EMPLOYEE_AMBIGUOUS": "Several people match this name. Pick the right one.",
+      "EMPLOYEE_TERMINATED": "This person has left the company, so their role cannot change. Pick another request type or another person.",
+      "ROLE_UNCLEAR": "The new role is unclear. Pick one from the list.",
+      "EMPLOYEE_MISMATCH": "The name and the employee ID belong to different people. Pick the right one.",
+      "TOO_MANY_PEOPLE": "At most {limit} people per message. Split it into several messages.",
+      "CHECK_FAILED": "This person could not be checked: {reason}"
     },
-    "employee": "Employee",
-    "currentRole": "Role in HR",
     "newRole": "New role",
     "reason": "Reason",
     "rationale": "Agent's reasoning",
-    "openDraft": "Open draft {id}",
-    "createDraft": "Create draft from proposal",
-    "createDraftFailed": "Could not create the draft",
     "stepsTitle": "What the agent did ({count})",
     "noSteps": "The agent called no tools.",
     "stepFailed": "Failed",
     "stepDuration": "{ms} ms",
-    "arguments": "Arguments",
-    "output": "Result",
     "viewDetail": "View {id}",
     "emptyTitle": "No runs yet",
     "emptyDescription": "Each time the agent handles a request, its steps and result are kept here.",
@@ -285,7 +306,48 @@
       "engine": "Engine",
       "createdBy": "Sent by",
       "createdAt": "Time"
-    }
+    },
+    "search": "Search by message or creator",
+    "outcomeCount": "{outcome}: {count}",
+    "summaryPeople": "Request for {count} people",
+    "people": "Result per person",
+    "mentionedAs": "Written as: {mention}",
+    "revokeAll": "Revoke all access",
+    "roleChangeArrow": "moves to",
+    "noChange": "Only mentioned, access stays the same",
+    "keepsOldAccess": "Keeps the old access during the handover",
+    "openRequest": "Open {id}",
+    "details": "SoD check and access changes",
+    "employeeOptions": "Matching people",
+    "someoneElse": "Pick someone else",
+    "rolePlaceholder": "Select the new role",
+    "retryCheck": "Check again",
+    "submitRequests": "Submit for approval ({count})",
+    "submitFailed": "Could not submit for approval",
+    "submitted": "Submitted for approval: {count}.",
+    "createDrafts": "Create drafts ({count})",
+    "waitingRows": "Still needing details: {count}. You can submit those later."
+  },
+  "agentStep": {
+    "searchedFor": "Searched for",
+    "foundEmployees": "Matching people ({count})",
+    "noEmployee": "No one matches.",
+    "terminated": "Left the company",
+    "triedChange": "Change tried",
+    "oldAccess": "Old access",
+    "oldAccessKept": "Kept during the handover",
+    "oldAccessRevoked": "Revoked",
+    "permissionChanges": "Permission changes",
+    "sodConflicts": "SoD conflicts",
+    "noConflict": "None",
+    "employee": "Employee",
+    "role": "Role",
+    "permissions": "Permissions",
+    "noPermission": "No permissions",
+    "ownedAssets": "Resources owned",
+    "document": "Document",
+    "content": "Content",
+    "error": "This step could not be completed"
   },
   "agentTool": {
     "find_employee": {
@@ -334,7 +396,6 @@
     "maxToolCalls": "Maximum tool calls",
     "maxToolCallsPlaceholder": "Example: 10",
     "maxToolCallsHint": "From {min} to {max}. Past the limit, the agent switches to the rule-based parser.",
-    "maxToolCallsInvalid": "Enter a whole number from {min} to {max}",
     "toolsTitle": "Agent tools",
     "toolsDescription": "All of them only read. Required tools cannot be turned off.",
     "required": "Required",
@@ -350,7 +411,11 @@
     "saved": "Configuration saved",
     "saveFailed": "Could not save the configuration",
     "updatedBy": "Updated by {name} at {at}.",
-    "neverUpdated": "Using the default configuration."
+    "neverUpdated": "Using the default configuration.",
+    "numberInvalid": "Enter a whole number from {min} to {max}",
+    "maxPeople": "Maximum people per message",
+    "maxPeoplePlaceholder": "Example: 10",
+    "maxPeopleHint": "From {min} to {max}. Past the limit, the agent asks to split the message."
   },
   "accessPolicy": {
     "title": "Access rules",
@@ -525,7 +590,8 @@
       "changesTitle": "Changes",
       "restore": "Restore this version",
       "emptyTitle": "No versions yet",
-      "emptyDescription": "Versions of the access rules will appear here."
+      "emptyDescription": "Versions of the access rules will appear here.",
+      "search": "Search by reason, author or reviewer"
     },
     "form": {
       "requiredText": "This cannot be empty",

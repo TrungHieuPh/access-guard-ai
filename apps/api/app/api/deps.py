@@ -34,7 +34,8 @@ from app.services.repositories.in_memory import (
     InMemoryDriftAlertRepository,
     InMemorySnapshotRepository,
 )
-from app.services.seed import build_seeded_directory, build_seeded_system_store
+from app.services.request_batches import RequestBatchService
+from app.services.seed import DEMO_COMPANY, CompanyData, build_seeded_directory, build_seeded_system_store
 
 _bearer = HTTPBearer(auto_error=True)
 
@@ -46,16 +47,19 @@ class ServiceContainer:
     audit_logs: AuditLogRepository
     agent: AgentService
     policy: PolicyService
+    request_batches: RequestBatchService
 
 
-def build_service_container(risk_explainer: RiskExplainer, settings: Settings) -> ServiceContainer:
+def build_service_container(
+    risk_explainer: RiskExplainer, settings: Settings, company: CompanyData = DEMO_COMPANY
+) -> ServiceContainer:
     """Composition root: the only place that picks concrete stores and provisioners."""
     policy_versions = FilePolicyVersionRepository(settings.policy_store_dir, get_seed_policy())
-    directory = build_seeded_directory(policy_versions)
+    directory = build_seeded_directory(policy_versions, company)
     audit_logs = InMemoryAuditLogRepository()
     publisher = AuditEventPublisher()
     publisher.subscribe(AuditLogListener(audit_logs))
-    provisioner_factory = ProvisionerFactory(build_seeded_system_store())
+    provisioner_factory = ProvisionerFactory(build_seeded_system_store(company))
     drift_monitor = DriftMonitor(
         provisioner_factory, directory, policy_versions, InMemoryDriftAlertRepository(), publisher
     )
@@ -87,7 +91,7 @@ def build_service_container(risk_explainer: RiskExplainer, settings: Settings) -
         on_activated=drift_monitor.scan,
         event_publisher=publisher,
     )
-    return ServiceContainer(facade, directory, audit_logs, agent, policy)
+    return ServiceContainer(facade, directory, audit_logs, agent, policy, RequestBatchService(facade))
 
 
 @lru_cache
@@ -127,8 +131,13 @@ def get_policy_service(container: Container) -> PolicyService:
     return container.policy
 
 
+def get_request_batches(container: Container) -> RequestBatchService:
+    return container.request_batches
+
+
 CurrentActor = Annotated[Actor, Depends(get_current_actor)]
 Facade = Annotated[ProvisioningFacade, Depends(get_provisioning_facade)]
+RequestBatches = Annotated[RequestBatchService, Depends(get_request_batches)]
 Directory = Annotated[DirectoryRepository, Depends(get_directory)]
 AuditLogs = Annotated[AuditLogRepository, Depends(get_audit_logs)]
 Agent = Annotated[AgentService, Depends(get_agent_service)]

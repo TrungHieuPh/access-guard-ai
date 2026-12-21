@@ -1,26 +1,22 @@
 import { useTranslations } from "next-intl";
 
+import { StepDetail, type EmployeeNames } from "@/components/agent/step-detail";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
-import type { AgentStep } from "@/lib/types";
+import type { AgentRun } from "@/lib/types";
 
-const JSON_INDENT = 2;
-
-function CodeBlock({ label, code }: { label: string; code: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-words text-foreground">
-        {code}
-      </pre>
-    </div>
-  );
+function collectNames({ items, steps }: AgentRun): EmployeeNames {
+  const found = steps.flatMap((step) => (step.is_successful && step.tool === "find_employee" ? step.output : []));
+  const people = items.flatMap(({ employee }) => employee ?? []);
+  return new Map([...found, ...people].map(({ id, full_name }) => [id, full_name]));
 }
 
-/** What the agent looked at, in order: every tool call with its input and output. */
-export function RunSteps({ steps }: { steps: AgentStep[] }) {
+/** What the agent looked at, in order: every tool call and what came back. */
+export function RunSteps({ run }: { run: AgentRun }) {
   const t = useTranslations("agentRun");
   const toolText = useTranslations("agentTool");
+  const { steps } = run;
+  const names = collectNames(run);
 
   return (
     <section className="flex min-w-0 flex-col gap-1">
@@ -39,9 +35,8 @@ export function RunSteps({ steps }: { steps: AgentStep[] }) {
                 </span>
               </span>
             </AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-3">
-              <CodeBlock label={t("arguments")} code={JSON.stringify(step.arguments, null, JSON_INDENT)} />
-              <CodeBlock label={t("output")} code={step.output} />
+            <AccordionContent>
+              <StepDetail step={step} names={names} />
             </AccordionContent>
           </AccordionItem>
         ))}

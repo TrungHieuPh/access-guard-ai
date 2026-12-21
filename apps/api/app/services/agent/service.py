@@ -1,14 +1,12 @@
 """Runs the agent and manages it (switches, model, tools, history).
 
-After planning everything is deterministic: the proposal is simulated again, CRITICAL SoD conflicts are avoided or
-stop the run, and the only thing ever written is a DRAFT request.
+People are read from the message by fixed rules, the planner says what to change, run_items.py checks each person.
 """
 
+from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from time import perf_counter
-from typing import Protocol
 
 from app.core.decorators import audited_admin_action
 from app.core.enums import (
@@ -18,24 +16,33 @@ from app.core.enums import (
     AuditAction,
     AuditOutcome,
     ClarificationCode,
-    EmployeeStatus,
-    RequestType,
-    Severity,
 )
-from app.core.exceptions import AgentDisabledError, InvalidRequestError, NotFoundError
+from app.core.exceptions import (
+    AgentDisabledError,
+    InvalidRequestError,
+    InvalidStateTransitionError,
+    NotFoundError,
+    PermissionDeniedError,
+)
 from app.core.security import Actor
 from app.schemas.agent import (
+    DEFAULT_PEOPLE_PER_RUN,
     DEFAULT_TOOL_CALLS,
     AgentConfigurationSchema,
     AgentOverviewSchema,
+    AgentRunItemSchema,
     AgentRunSchema,
     AgentToolSchema,
+    ClarificationSchema,
+    ResolveRunItemInput,
     UpdateAgentConfigurationInput,
 )
-from app.schemas.request import AccessRequestSchema, CreateRequestInput, DryRunResultSchema, EmployeeSchema
+from app.schemas.page import Page, PageQuery
+from app.schemas.request import EmployeeSchema
 from app.services.agent.llm_planner import LlmPlannerFactory
-from app.services.agent.planner import AgentDecision, AgentPlanner, RuleBasedPlanner, ask
-from app.services.agent.toolbox import REQUIRED_TOOLS, AccessInspector, AgentToolbox
+from app.services.agent.planner import AgentPlan, AgentPlanner, RuleBasedPlanner
+from app.services.agent.run_items import AgentAccessGateway, RunItemBuilder, answer_item
+from app.services.agent.toolbox import REQUIRED_TOOLS, AgentToolbox
 from app.services.events.publisher import AuditEventPublisher, DomainEvent, EventType
 from app.services.repositories import (
     ActivePolicySource,
@@ -53,35 +60,12 @@ FORBIDDEN_ACTIONS = (
 )
 
 
-class AgentAccessGateway(AccessInspector, Protocol):
-    """The slice of ProvisioningFacade the agent gets: two reads and the creation of a DRAFT."""
-
-    async def create_request(self, request_input: CreateRequestInput, *, actor: Actor) -> AccessRequestSchema: ...
-
-
-DROPPED_OLD_ACCESS_NOTE = "(Agent đã bỏ phần giữ quyền cũ để tránh {rules}.)"
-
-
-@dataclass(frozen=True)
-class _VerifiedProposal:
-    proposal: CreateRequestInput
-    simulation: DryRunResultSchema
-    avoided_rule_ids: tuple[str, ...] = ()
-
-    @property
-    def is_blocked(self) -> bool:
-        return bool(_blocking_rule_ids(self.simulation))
-
-
-def _blocking_rule_ids(simulation: DryRunResultSchema) -> tuple[str, ...]:
-    return tuple(item.rule_id for item in simulation.sod_violations if item.severity is Severity.CRITICAL)
-
-
-def _drop_old_access(proposal: CreateRequestInput, avoided_rule_ids: tuple[str, ...]) -> CreateRequestInput:
-    """The reason must say so too: approvers read it next to a diff that no longer keeps the old access."""
-    note = DROPPED_OLD_ACCESS_NOTE.format(rules=", ".join(avoided_rule_ids))
-    reason = f"{proposal.reason} {note}" if proposal.reason else note
-    return proposal.model_copy(update={"handover_keep_old_access": False, "reason": reason})
+def _describe_run(run: AgentRunSchema) -> str:
+    counts = Counter(item.outcome for item in run.items)
+    outcomes = [f"{outcome} {count}" for outcome, count in counts.items()]
+    if run.clarification:
+        outcomes.append(run.clarification.code)
+    return f"{run.id}: {len(run.items)} người; {', '.join(outcomes)}; {len(run.steps)} bước chỉ đọc; {run.engine}"
 
 
 def build_default_configuration(model: str) -> AgentConfigurationSchema:
@@ -90,6 +74,7 @@ def build_default_configuration(model: str) -> AgentConfigurationSchema:
         can_create_drafts=True,
         model=model,
         max_tool_calls=DEFAULT_TOOL_CALLS,
+        max_people_per_run=DEFAULT_PEOPLE_PER_RUN,
         enabled_tools=list(AgentToolName),
     )
 
@@ -99,7 +84,8 @@ def _describe_configuration(configuration: AgentConfigurationSchema) -> str:
     return (
         f"Agent {'bật' if configuration.is_enabled else 'tắt'}; "
         f"tạo nháp: {'có' if configuration.can_create_drafts else 'không'}; model {configuration.model}; "
-        f"tối đa {configuration.max_tool_calls} lượt gọi; công cụ tắt: {', '.join(disabled_tools) or 'không'}"
+        f"tối đa {configuration.max_tool_calls} lượt gọi, {configuration.max_people_per_run} người mỗi đợt; "
+        f"công cụ tắt: {', '.join(disabled_tools) or 'không'}"
     )
 
 
@@ -148,37 +134,71 @@ class AgentService:
         await self._configurations.save(configuration)
         return configuration
 
-    async def list_runs(self, *, actor: Actor, limit: int) -> list[AgentRunSchema]:
+    async def list_runs(self, query: PageQuery, *, actor: Actor) -> Page[AgentRunSchema]:
         """IT_ADMIN oversees every run; everyone else sees their own."""
-        return await self._runs.list_newest_first(limit=limit, actor_id=None if actor.is_it_admin else actor.user_id)
+        return await self._runs.list_page(query, actor_id=None if actor.is_it_admin else actor.user_id)
 
     # ---- running -----------------------------------------------------------------
     async def run(self, message: str, *, actor: Actor) -> AgentRunSchema:
+        configuration = await self._get_enabled_configuration()
+        started_at = perf_counter()
+        toolbox = self._create_toolbox(configuration)
+        plan = await self._plan(message, toolbox, configuration)
+        items = await self._create_item_builder(toolbox, configuration, actor).build_all(plan.people)
+        run = AgentRunSchema(
+            id=await self._runs.next_run_id(),
+            message=message,
+            engine=plan.engine,
+            is_fallback=plan.is_fallback,
+            steps=toolbox.steps,
+            items=items,
+            clarification=plan.clarification,
+            created_by=actor.name,
+            created_by_id=actor.user_id,
+            created_at=datetime.now(UTC),
+            elapsed_ms=round((perf_counter() - started_at) * 1000),
+        )
+        await self._runs.save(run)
+        await self._audit(AuditAction.RUN_AGENT, items, _describe_run(run), actor)
+        return run
+
+    async def resolve_item(
+        self, run_id: str, position: int, answer: ResolveRunItemInput, *, actor: Actor
+    ) -> AgentRunSchema:
+        """The user completes one row. It gets the same checks as a fresh one; the other rows are left alone."""
+        configuration = await self._get_enabled_configuration()
+        run, item = await self._find_open_item(run_id, position, actor)
+        person = answer_item(item, answer, await self._find_chosen_employee(run, item, answer))
+        toolbox = self._create_toolbox(configuration)
+        resolved = await self._create_item_builder(toolbox, configuration, actor).build(position, person)
+        items = [resolved if other.position == position else other for other in run.items]
+        updated = run.model_copy(update={"items": items, "steps": [*run.steps, *toolbox.steps]})
+        await self._runs.save(updated)
+        detail = f"{run.id}, dòng {position}: {resolved.outcome}"
+        await self._audit(AuditAction.RESOLVE_AGENT_ITEM, [resolved], detail, actor)
+        return updated
+
+    async def _get_enabled_configuration(self) -> AgentConfigurationSchema:
         configuration = await self._configurations.get()
         if not configuration.is_enabled:
             raise AgentDisabledError("Agent đang tắt. Hãy tạo yêu cầu bằng form hoặc liên hệ IT Admin.")
-        started_at = perf_counter()
-        toolbox = AgentToolbox(self._directory, self._policy_source, self._access, configuration.enabled_tools)
-        decision = await self._create_planner(configuration).plan(message, toolbox)
-        result = await self._resolve(decision, toolbox, can_create_drafts=configuration.can_create_drafts, actor=actor)
-        run = AgentRunSchema.model_validate(
-            {
-                "id": await self._runs.next_run_id(),
-                "message": message,
-                "engine": decision.engine,
-                "is_fallback": decision.is_fallback,
-                "rationale": decision.rationale,
-                "steps": toolbox.steps,
-                "created_by": actor.name,
-                "created_by_id": actor.user_id,
-                "created_at": datetime.now(UTC),
-                "elapsed_ms": round((perf_counter() - started_at) * 1000),
-                **result,
-            }
-        )
-        await self._runs.save(run)
-        await self._audit_run(run, actor)
-        return run
+        return configuration
+
+    async def _plan(self, message: str, toolbox: AgentToolbox, configuration: AgentConfigurationSchema) -> AgentPlan:
+        """Who is meant comes first and never from the LLM; too many people are refused before it is even called."""
+        tasks = await toolbox.split_by_person(message)
+        limit = configuration.max_people_per_run
+        if len(tasks) > limit:
+            return AgentPlan(clarification=ClarificationSchema(code=ClarificationCode.TOO_MANY_PEOPLE, limit=limit))
+        return await self._create_planner(configuration).plan(message, tasks, toolbox)
+
+    def _create_toolbox(self, configuration: AgentConfigurationSchema) -> AgentToolbox:
+        return AgentToolbox(self._directory, self._policy_source, self._access, configuration.enabled_tools)
+
+    def _create_item_builder(
+        self, toolbox: AgentToolbox, configuration: AgentConfigurationSchema, actor: Actor
+    ) -> RunItemBuilder:
+        return RunItemBuilder(toolbox, self._access, actor, can_create_drafts=configuration.can_create_drafts)
 
     def _create_planner(self, configuration: AgentConfigurationSchema) -> AgentPlanner:
         rule_based = RuleBasedPlanner()
@@ -186,69 +206,40 @@ class AgentService:
             return rule_based
         return self._llm_planner_factory(configuration.model, configuration.max_tool_calls, rule_based)
 
-    async def _resolve(
-        self, decision: AgentDecision, toolbox: AgentToolbox, *, can_create_drafts: bool, actor: Actor
-    ) -> dict[str, object]:
-        """Outcome fields of the run. The planner's proposal is never trusted: it is checked and simulated here."""
-        if decision.proposal is None:
-            return {"outcome": AgentOutcome.NEEDS_CLARIFICATION, "clarification": decision.clarification}
-        employee, problem = await self._check_proposal(decision.proposal)
-        if problem is not None:
-            return {
-                "outcome": AgentOutcome.NEEDS_CLARIFICATION,
-                "employee": employee,
-                "clarification": problem.clarification,
-            }
-        verified = await self._find_safe_proposal(decision.proposal, toolbox)
-        result: dict[str, object] = {
-            "employee": employee,
-            "proposal": verified.proposal,
-            "simulation": verified.simulation,
-            "avoided_rule_ids": list(verified.avoided_rule_ids),
-        }
-        if verified.avoided_rule_ids:
-            # The planner explained the original request, which is no longer what is proposed.
-            result["rationale"] = None
-        if verified.is_blocked:
-            return {**result, "outcome": AgentOutcome.BLOCKED}
-        if not can_create_drafts:
-            return {**result, "outcome": AgentOutcome.PROPOSED}
-        draft = await self._access.create_request(verified.proposal, actor=actor)
-        return {**result, "outcome": AgentOutcome.DRAFT_CREATED, "request_id": draft.id}
+    async def _find_open_item(
+        self, run_id: str, position: int, actor: Actor
+    ) -> tuple[AgentRunSchema, AgentRunItemSchema]:
+        run = await self._runs.get(run_id)
+        if run.created_by_id != actor.user_id and not actor.is_it_admin:
+            raise PermissionDeniedError(f"Lượt chạy {run_id} thuộc về người khác.")
+        item = next((item for item in run.items if item.position == position), None)
+        if item is None:
+            raise NotFoundError(f"Lượt chạy {run_id} không có dòng {position}.")
+        if item.outcome is not AgentOutcome.NEEDS_CLARIFICATION:
+            raise InvalidStateTransitionError(f"Dòng {position} của {run_id} đã được xử lý.")
+        return run, item
 
-    async def _check_proposal(self, proposal: CreateRequestInput) -> tuple[EmployeeSchema | None, AgentDecision | None]:
-        try:
-            employee = await self._directory.get_employee(proposal.employee_id)
-        except NotFoundError:
-            return None, ask(ClarificationCode.EMPLOYEE_NOT_FOUND)
-        is_transfer = proposal.type is RequestType.INTERNAL_TRANSFER
-        if is_transfer and employee.status is EmployeeStatus.TERMINATED:
-            return employee, ask(ClarificationCode.EMPLOYEE_TERMINATED, [employee.full_name])
-        if proposal.type is not RequestType.OFFBOARDING:
-            roles = await self._directory.list_job_roles()
-            if proposal.to_role not in roles:
-                return employee, ask(ClarificationCode.ROLE_UNCLEAR, [role.title for role in roles])
-        return employee, None
+    async def _find_chosen_employee(
+        self, run: AgentRunSchema, item: AgentRunItemSchema, answer: ResolveRunItemInput
+    ) -> EmployeeSchema | None:
+        if answer.employee_id is None:
+            return None
+        others = [other.employee.id for other in run.items if other.employee and other.position != item.position]
+        if answer.employee_id in others:
+            raise InvalidRequestError(f"{answer.employee_id} đã có ở một dòng khác trong bảng.")
+        return await self._directory.get_employee(answer.employee_id)
 
-    async def _find_safe_proposal(self, proposal: CreateRequestInput, toolbox: AgentToolbox) -> _VerifiedProposal:
-        """Keeping the old access is the one thing that can be given up without changing what was asked for."""
-        requested = _VerifiedProposal(proposal, await toolbox.simulate(proposal))
-        if not requested.is_blocked or not proposal.handover_keep_old_access:
-            return requested
-        avoided_rule_ids = _blocking_rule_ids(requested.simulation)
-        safer = _drop_old_access(proposal, avoided_rule_ids)
-        return _VerifiedProposal(safer, await toolbox.simulate(safer), avoided_rule_ids)
-
-    async def _audit_run(self, run: AgentRunSchema, actor: Actor) -> None:
+    async def _audit(self, action: AuditAction, items: Sequence[AgentRunItemSchema], detail: str, actor: Actor) -> None:
+        request_ids = [item.request_id for item in items if item.request_id]
         payload: dict[str, object] = {
-            "action": AuditAction.RUN_AGENT,
+            "action": action,
             "outcome": AuditOutcome.SUCCEEDED,
             "role": actor.role,
             "actor_name": actor.name,
-            "detail": f"{run.id}: {run.outcome}; {len(run.steps)} bước chỉ đọc; {run.engine}",
+            "detail": detail,
         }
+        # Each DRAFT has its own audit entry; this one points to a request only when there is just one.
+        request_id = request_ids[0] if len(request_ids) == 1 else None
         await self.event_publisher.publish(
-            DomainEvent(
-                EventType.AGENT_RUN_COMPLETED, actor_id=actor.user_id, request_id=run.request_id, payload=payload
-            )
+            DomainEvent(EventType.AGENT_RUN_COMPLETED, actor_id=actor.user_id, request_id=request_id, payload=payload)
         )

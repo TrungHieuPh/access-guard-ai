@@ -102,6 +102,14 @@ export interface CreateRequestInput {
   reason: string | null;
 }
 
+/** Each request of a batch has its own result: one that fails does not stop the others. */
+export interface RequestBatchResult {
+  request_id: string;
+  is_successful: boolean;
+  /** Why this request was left as it is. */
+  error: string | null;
+}
+
 export interface DriftAlert {
   id: string;
   kind: "GHOST_ACCOUNT" | "EXCESS_ACCESS";
@@ -136,7 +144,9 @@ export type AgentToolName =
 
 export type AgentEngine = "LLM" | "RULE_BASED";
 
-export type AgentOutcome = "DRAFT_CREATED" | "PROPOSED" | "NEEDS_CLARIFICATION" | "BLOCKED";
+/** In the order a run lists its counts. NO_CHANGE: only named in the message, for example to receive a handover. */
+export const AGENT_OUTCOMES = ["DRAFT_CREATED", "PROPOSED", "NEEDS_CLARIFICATION", "BLOCKED", "NO_CHANGE"] as const;
+export type AgentOutcome = (typeof AGENT_OUTCOMES)[number];
 
 /** Steps that always stay with people; the agent has no tool for them. */
 export type HumanOnlyAction = "SUBMIT_FOR_APPROVAL" | "EXECUTE" | "REJECT" | "ROLLBACK";
@@ -145,39 +155,98 @@ export type ClarificationCode =
   | "REQUEST_TYPE_UNCLEAR"
   | "EMPLOYEE_NOT_FOUND"
   | "EMPLOYEE_AMBIGUOUS"
+  | "EMPLOYEE_MISMATCH"
   | "EMPLOYEE_TERMINATED"
   | "ROLE_UNCLEAR"
-  | "QUESTION";
+  | "QUESTION"
+  | "TOO_MANY_PEOPLE"
+  | "CHECK_FAILED";
 
 export interface AgentClarification {
   code: ClarificationCode;
-  /** Free text from the LLM, only for code QUESTION. */
+  /** Free text: a question of the LLM, or why the check failed (CHECK_FAILED). */
   question: string | null;
-  candidates: string[];
+  /** What the person can click on. The agent never picks one itself. */
+  employee_options: Employee[];
+  role_options: JobRole[];
+  /** Only for TOO_MANY_PEOPLE. */
+  limit: number | null;
 }
 
-export interface AgentStep {
+/** An employee as the agent sees one: without the email. */
+export type EmployeeSummary = Omit<Employee, "email">;
+
+export interface JobRoleOption extends JobRole {
+  aliases: string[];
+}
+
+export interface EmployeeAccess {
+  employee_id: string;
+  permissions: Entitlement[];
+  owned_assets: string[];
+}
+
+interface ToolCall<Tool extends AgentToolName, Arguments, Output> {
+  is_successful: true;
+  tool: Tool;
+  arguments: Arguments;
+  output: Output;
+}
+
+/** The API validated the arguments of these calls, so their shape follows from the tool. */
+type SuccessfulCall =
+  | ToolCall<"find_employee", { query: string }, EmployeeSummary[]>
+  | ToolCall<"list_job_roles", Record<string, never>, JobRoleOption[]>
+  | ToolCall<"simulate_change", CreateRequestInput, DryRunResult>
+  | ToolCall<"get_employee_access", { employee_id: string }, EmployeeAccess>
+  | ToolCall<"get_role_baseline", JobRole, Entitlement[]>
+  | ToolCall<"read_policy", { document: string }, string>;
+
+interface FailedCall {
+  is_successful: false;
   tool: AgentToolName;
   arguments: Record<string, unknown>;
+  /** The error message. */
   output: string;
-  is_successful: boolean;
-  elapsed_ms: number;
 }
 
-export interface AgentRun {
-  id: string;
-  message: string;
+export type AgentStep = (SuccessfulCall | FailedCall) & { elapsed_ms: number };
+
+/** One person of the message. Everyone the message names has an item, whatever became of it. */
+export interface AgentRunItem {
+  position: number;
+  /** The person as the message wrote them. */
+  mention: string;
+  text: string;
   outcome: AgentOutcome;
-  engine: AgentEngine;
-  is_fallback: boolean;
-  steps: AgentStep[];
   employee: Employee | null;
-  proposal: CreateRequestInput | null;
+  request_type: RequestType | null;
+  to_role: JobRole | null;
+  handover_keep_old_access: boolean;
+  reason: string | null;
   avoided_rule_ids: string[];
   simulation: DryRunResult | null;
   clarification: AgentClarification | null;
   rationale: string | null;
   request_id: string | null;
+}
+
+/** The answer for one item. What is left out keeps the value the agent already understood. */
+export interface ResolveRunItemInput {
+  employee_id?: string;
+  request_type?: RequestType;
+  to_role?: JobRole;
+}
+
+export interface AgentRun {
+  id: string;
+  message: string;
+  engine: AgentEngine;
+  is_fallback: boolean;
+  steps: AgentStep[];
+  items: AgentRunItem[];
+  /** Only when the message as a whole could not be used; there are no items then. */
+  clarification: AgentClarification | null;
   created_by: string;
   created_by_id: string;
   created_at: string;
@@ -189,6 +258,7 @@ export interface UpdateAgentConfigurationInput {
   can_create_drafts: boolean;
   model: string;
   max_tool_calls: number;
+  max_people_per_run: number;
   enabled_tools: AgentToolName[];
 }
 
@@ -210,6 +280,8 @@ export interface AgentOverview {
   forbidden_actions: HumanOnlyAction[];
   min_tool_calls: number;
   max_tool_calls: number;
+  min_people_per_run: number;
+  max_people_per_run: number;
 }
 
 /** One side of a SoD rule. Without `permission` it covers every permission but the excluded ones. */
@@ -326,11 +398,31 @@ export interface PolicyImpact {
 /** The version a person looked at when they decided. */
 export type PolicyVersionRef = Pick<PolicyVersionSummary, "number" | "revision">;
 
+/** What to show of a list. Same contract as apps/api/app/schemas/page.py. */
+export interface PageQuery {
+  limit: number;
+  offset: number;
+  search: string;
+}
+
+export interface Page<T> {
+  items: T[];
+  /** Rows that match the search, on all pages together. */
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface DriftAlertPage extends Page<DriftAlert> {
+  /** Unresolved alerts of the whole company, whatever page or search is on screen. */
+  summary: { open_ghost_accounts: number; open_excess_access: number; open_critical: number };
+}
+
 export interface Api {
   login(role: Role): Promise<Session>;
   listRoles(): Promise<JobRole[]>;
-  listEmployees(): Promise<Employee[]>;
-  listRequests(): Promise<AccessRequest[]>;
+  listEmployees(query: PageQuery): Promise<Page<Employee>>;
+  listRequests(query: PageQuery): Promise<Page<AccessRequest>>;
   getRequest(id: string): Promise<AccessRequest>;
   createRequest(input: CreateRequestInput): Promise<AccessRequest>;
   runDryRun(id: string): Promise<AccessRequest>;
@@ -338,13 +430,17 @@ export interface Api {
   approve(id: string): Promise<AccessRequest>;
   reject(id: string): Promise<AccessRequest>;
   rollback(id: string): Promise<AccessRequest>;
-  listAlerts(): Promise<DriftAlert[]>;
+  /** Runs the dry-run of each draft, then submits it. A CRITICAL conflict stops that request only. */
+  submitRequests(ids: string[]): Promise<RequestBatchResult[]>;
+  /** Only for requests without any SoD conflict; the others are reviewed one by one. */
+  approveRequests(ids: string[]): Promise<RequestBatchResult[]>;
+  listAlerts(query: PageQuery): Promise<DriftAlertPage>;
   remediateAlert(id: string): Promise<AccessRequest>;
-  listAuditLogs(): Promise<AuditLog[]>;
+  listAuditLogs(query: PageQuery): Promise<Page<AuditLog>>;
   getAgentOverview(): Promise<AgentOverview>;
   updateAgentConfiguration(input: UpdateAgentConfigurationInput): Promise<AgentConfiguration>;
   getPolicyOverview(): Promise<PolicyOverview>;
-  listPolicyVersions(): Promise<PolicyVersionSummary[]>;
+  listPolicyVersions(query: PageQuery): Promise<Page<PolicyVersionSummary>>;
   getPolicyVersion(number: number): Promise<PolicyVersion>;
   previewPolicyImpact(number: number): Promise<PolicyImpact>;
   /** `expectedRevision` is null only when this save starts a new draft. */
@@ -355,6 +451,7 @@ export interface Api {
   discardPolicy(version: PolicyVersionRef): Promise<PolicyVersion>;
   approvePolicy(version: PolicyVersionRef, note: string | null): Promise<PolicyVersion>;
   rejectPolicy(version: PolicyVersionRef, note: string): Promise<PolicyVersion>;
-  listAgentRuns(): Promise<AgentRun[]>;
+  listAgentRuns(query: PageQuery): Promise<Page<AgentRun>>;
   runAgent(message: string): Promise<AgentRun>;
+  resolveRunItem(runId: string, position: number, answer: ResolveRunItemInput): Promise<AgentRun>;
 }

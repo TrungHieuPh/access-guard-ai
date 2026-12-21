@@ -2,17 +2,26 @@
 
 from collections.abc import Mapping
 
+from app.core.enums import DriftKind, Severity
 from app.core.exceptions import NotFoundError
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.agent import AgentConfigurationSchema, AgentRunSchema
-from app.schemas.alert import DriftAlertSchema
+from app.schemas.alert import DriftAlertSchema, DriftAlertSummarySchema
+from app.schemas.page import Page, PageQuery
 from app.schemas.request import AccessRequestSchema, AuditLogSchema, EmployeeSchema, JobRoleSchema
 from app.services.commands.base import ExecutionSnapshot
 from app.services.repositories import ActivePolicySource
+from app.services.repositories.paging import IndexedRow, index_row, paginate
 from app.services.rule_engine.blast_radius import ImpactedResource
 
 FIRST_REQUEST_NUMBER = 1001
 FIRST_ALERT_NUMBER = 1
+
+
+def _index_employee(employee: EmployeeSchema) -> IndexedRow[EmployeeSchema]:
+    return index_row(
+        employee.model_copy(), employee.id, employee.full_name, employee.email, employee.department, employee.title
+    )
 
 
 class InMemoryDirectoryRepository:
@@ -22,21 +31,24 @@ class InMemoryDirectoryRepository:
         policy_source: ActivePolicySource,
         owned_assets: Mapping[str, list[ImpactedResource]],
     ) -> None:
-        self._employees = {employee.id: employee for employee in employees}
+        self._employees = {employee.id: _index_employee(employee) for employee in employees}
         self._policy_source = policy_source
         self._owned_assets = dict(owned_assets)
 
     async def list_employees(self) -> list[EmployeeSchema]:
-        return [employee.model_copy() for employee in self._employees.values()]
+        return [indexed.row.model_copy() for indexed in self._employees.values()]
+
+    async def list_employee_page(self, query: PageQuery) -> Page[EmployeeSchema]:
+        return paginate(self._employees.values(), query)
 
     async def get_employee(self, employee_id: str) -> EmployeeSchema:
-        employee = self._employees.get(employee_id)
-        if employee is None:
+        indexed = self._employees.get(employee_id)
+        if indexed is None:
             raise NotFoundError(f"Không tìm thấy nhân sự {employee_id}")
-        return employee.model_copy()
+        return indexed.row.model_copy()
 
     async def save_employee(self, employee: EmployeeSchema) -> None:
-        self._employees[employee.id] = employee.model_copy()
+        self._employees[employee.id] = _index_employee(employee)
 
     async def list_job_roles(self) -> list[JobRoleSchema]:
         baselines = self._policy_source.get_active_policy().role_baselines
@@ -58,7 +70,7 @@ class InMemoryDirectoryRepository:
 
 class InMemoryAccessRequestRepository:
     def __init__(self) -> None:
-        self._requests: dict[str, AccessRequestSchema] = {}
+        self._requests: dict[str, IndexedRow[AccessRequestSchema]] = {}
         self._next_number = FIRST_REQUEST_NUMBER
 
     async def next_request_id(self) -> str:
@@ -67,16 +79,19 @@ class InMemoryAccessRequestRepository:
         return request_id
 
     async def save(self, access_request: AccessRequestSchema) -> None:
-        self._requests[access_request.id] = access_request.model_copy(deep=True)
+        employee = access_request.employee
+        self._requests[access_request.id] = index_row(
+            access_request.model_copy(deep=True), access_request.id, employee.id, employee.full_name, employee.email
+        )
 
     async def get(self, request_id: str) -> AccessRequestSchema:
-        access_request = self._requests.get(request_id)
-        if access_request is None:
+        indexed = self._requests.get(request_id)
+        if indexed is None:
             raise NotFoundError(f"Không tìm thấy yêu cầu {request_id}")
-        return access_request.model_copy(deep=True)
+        return indexed.row.model_copy(deep=True)
 
-    async def list_newest_first(self) -> list[AccessRequestSchema]:
-        return [access_request.model_copy(deep=True) for access_request in reversed(self._requests.values())]
+    async def list_page(self, query: PageQuery) -> Page[AccessRequestSchema]:
+        return paginate(reversed(self._requests.values()), query)
 
 
 class InMemorySnapshotRepository:
@@ -95,7 +110,8 @@ class InMemorySnapshotRepository:
 
 class InMemoryDriftAlertRepository:
     def __init__(self) -> None:
-        self._alerts: dict[str, DriftAlertSchema] = {}
+        self._alerts: dict[str, IndexedRow[DriftAlertSchema]] = {}
+        self._alert_ids_by_employee: dict[str, list[str]] = {}
         self._next_number = FIRST_ALERT_NUMBER
 
     async def next_alert_id(self) -> str:
@@ -104,33 +120,60 @@ class InMemoryDriftAlertRepository:
         return alert_id
 
     async def save(self, alert: DriftAlertSchema) -> None:
-        self._alerts[alert.id] = alert.model_copy(deep=True)
+        employee = alert.employee
+        if alert.id not in self._alerts:
+            self._alert_ids_by_employee.setdefault(employee.id, []).append(alert.id)
+        self._alerts[alert.id] = index_row(
+            alert.model_copy(deep=True),
+            alert.id,
+            employee.id,
+            employee.full_name,
+            employee.email,
+            alert.system,
+            alert.detail,
+        )
 
     async def get(self, alert_id: str) -> DriftAlertSchema:
-        alert = self._alerts.get(alert_id)
-        if alert is None:
+        indexed = self._alerts.get(alert_id)
+        if indexed is None:
             raise NotFoundError(f"Không tìm thấy cảnh báo {alert_id}")
-        return alert.model_copy(deep=True)
+        return indexed.row.model_copy(deep=True)
 
-    async def list_all(self) -> list[DriftAlertSchema]:
-        return [alert.model_copy(deep=True) for alert in self._alerts.values()]
+    async def list_open(self) -> list[DriftAlertSchema]:
+        return [indexed.row.model_copy(deep=True) for indexed in self._alerts.values() if indexed.row.is_open]
+
+    async def list_by_employee(self, employee_id: str) -> list[DriftAlertSchema]:
+        return [await self.get(alert_id) for alert_id in self._alert_ids_by_employee.get(employee_id, [])]
+
+    async def list_page(self, query: PageQuery) -> Page[DriftAlertSchema]:
+        return paginate(sorted(self._alerts.values(), key=lambda indexed: not indexed.row.is_open), query)
+
+    async def summarise_open(self) -> DriftAlertSummarySchema:
+        open_alerts = [indexed.row for indexed in self._alerts.values() if indexed.row.is_open]
+        return DriftAlertSummarySchema(
+            open_ghost_accounts=sum(alert.kind is DriftKind.GHOST_ACCOUNT for alert in open_alerts),
+            open_excess_access=sum(alert.kind is DriftKind.EXCESS_ACCESS for alert in open_alerts),
+            open_critical=sum(alert.severity is Severity.CRITICAL for alert in open_alerts),
+        )
 
 
 class InMemoryAuditLogRepository:
     def __init__(self) -> None:
-        self._entries: list[AuditLogSchema] = []
+        self._entries: list[IndexedRow[AuditLogSchema]] = []
 
     async def append(self, entry: AuditLogSchema) -> None:
-        self._entries.append(entry)
+        self._entries.append(
+            index_row(entry, entry.id, entry.actor, entry.actor_role, entry.action, entry.request_id, entry.detail)
+        )
 
     async def get_last(self) -> AuditLogSchema | None:
-        return self._entries[-1] if self._entries else None
+        return self._entries[-1].row if self._entries else None
 
     async def count(self) -> int:
         return len(self._entries)
 
-    async def list_newest_first(self) -> list[AuditLogSchema]:
-        return list(reversed(self._entries))
+    async def list_page(self, query: PageQuery) -> Page[AuditLogSchema]:
+        return paginate(reversed(self._entries), query)
 
 
 class InMemoryAgentConfigurationRepository:
@@ -146,14 +189,23 @@ class InMemoryAgentConfigurationRepository:
 
 class InMemoryAgentRunRepository:
     def __init__(self) -> None:
-        self._runs: list[AgentRunSchema] = []
+        self._runs: dict[str, IndexedRow[AgentRunSchema]] = {}
 
     async def next_run_id(self) -> str:
         return f"RUN-{len(self._runs) + 1:04d}"
 
     async def save(self, run: AgentRunSchema) -> None:
-        self._runs.append(run)
+        request_ids = [item.request_id for item in run.items]
+        self._runs[run.id] = index_row(run, run.id, run.message, run.created_by, *request_ids)
 
-    async def list_newest_first(self, *, limit: int, actor_id: str | None = None) -> list[AgentRunSchema]:
-        visible = [run for run in reversed(self._runs) if actor_id is None or run.created_by_id == actor_id]
-        return visible[:limit]
+    async def get(self, run_id: str) -> AgentRunSchema:
+        indexed = self._runs.get(run_id)
+        if indexed is None:
+            raise NotFoundError(f"Không tìm thấy lượt chạy {run_id}")
+        return indexed.row
+
+    async def list_page(self, query: PageQuery, *, actor_id: str | None = None) -> Page[AgentRunSchema]:
+        visible = (
+            run for run in reversed(self._runs.values()) if actor_id is None or run.row.created_by_id == actor_id
+        )
+        return paginate(visible, query)

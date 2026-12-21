@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from app.core.enums import (
     AgentEngine,
@@ -11,16 +11,20 @@ from app.core.enums import (
     AuditAction,
     ClarificationCode,
     EmployeeStatus,
+    RequestType,
 )
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.job_role import JobRoleSchema
-from app.schemas.request import CreateRequestInput, DryRunResultSchema, EmployeeSchema
+from app.schemas.request import DryRunResultSchema, EmployeeSchema
 
 MIN_TOOL_CALLS = 4
 MAX_TOOL_CALLS = 20
 DEFAULT_TOOL_CALLS = 10
+MIN_PEOPLE_PER_RUN = 1
+MAX_PEOPLE_PER_RUN = 50
+DEFAULT_PEOPLE_PER_RUN = 10
 MIN_MESSAGE_LENGTH = 5
-MAX_MESSAGE_LENGTH = 1000
+MAX_MESSAGE_LENGTH = 4000
 
 
 # ---- what the tools return -------------------------------------------------
@@ -56,17 +60,22 @@ class EmployeeAccessSchema(BaseModel):
 
 # ---- runs ------------------------------------------------------------------
 class ClarificationSchema(BaseModel):
-    """What the user must add. `question` is only set for code QUESTION (free text from the LLM)."""
+    """What the user must add. The options are what they can click on; the agent never picks one itself."""
 
     code: ClarificationCode
     question: str | None = None
-    candidates: list[str] = []
+    """Free text: the LLM's question (QUESTION) or the reason of a failed check (CHECK_FAILED)."""
+    employee_options: list[EmployeeSchema] = []
+    role_options: list[JobRoleSchema] = []
+    limit: int | None = None
+    """Only for TOO_MANY_PEOPLE."""
 
 
 class AgentStepSchema(BaseModel):
     tool: AgentToolName
     arguments: dict[str, object]
-    output: str
+    output: JsonValue
+    """What the tool returned, or the error message when `is_successful` is false."""
     is_successful: bool
     elapsed_ms: int
 
@@ -77,22 +86,47 @@ class AgentRunInput(BaseModel):
     message: str = Field(min_length=MIN_MESSAGE_LENGTH, max_length=MAX_MESSAGE_LENGTH)
 
 
-class AgentRunSchema(BaseModel):
-    id: str
-    message: str
+class AgentRunItemSchema(BaseModel):
+    """One person of the message. Every person the user wrote has an item, whatever became of it."""
+
+    position: int
+    mention: str
+    """The person as the user wrote them."""
+    text: str
+    """The part of the message about this person; becomes the reason of the request."""
     outcome: AgentOutcome
-    engine: AgentEngine
-    is_fallback: bool
-    """True when the LLM failed and the rule-based planner answered instead."""
-    steps: list[AgentStepSchema]
     employee: EmployeeSchema | None = None
-    proposal: CreateRequestInput | None = None
+    request_type: RequestType | None = None
+    to_role: JobRoleSchema | None = None
+    handover_keep_old_access: bool = False
+    reason: str | None = None
+    """The reason of the proposed request: `text`, plus a note when the old access was dropped."""
     avoided_rule_ids: list[str] = []
     """CRITICAL SoD rules the original request broke; the proposal drops the old access to avoid them."""
     simulation: DryRunResultSchema | None = None
     clarification: ClarificationSchema | None = None
     rationale: str | None = None
     request_id: str | None = None
+
+
+class ResolveRunItemInput(BaseModel):
+    """The user's answer for one item. What is left out keeps the value the agent already understood."""
+
+    employee_id: str | None = None
+    request_type: RequestType | None = None
+    to_role: JobRoleSchema | None = None
+
+
+class AgentRunSchema(BaseModel):
+    id: str
+    message: str
+    engine: AgentEngine
+    is_fallback: bool
+    """True when the LLM failed and the rule-based planner answered instead."""
+    steps: list[AgentStepSchema]
+    items: list[AgentRunItemSchema]
+    clarification: ClarificationSchema | None = None
+    """Only when the message as a whole could not be used; there are no items then."""
     created_by: str
     created_by_id: str
     created_at: datetime
@@ -105,6 +139,7 @@ class UpdateAgentConfigurationInput(BaseModel):
     can_create_drafts: bool
     model: str
     max_tool_calls: int = Field(ge=MIN_TOOL_CALLS, le=MAX_TOOL_CALLS)
+    max_people_per_run: int = Field(ge=MIN_PEOPLE_PER_RUN, le=MAX_PEOPLE_PER_RUN)
     enabled_tools: list[AgentToolName]
 
 
@@ -129,3 +164,5 @@ class AgentOverviewSchema(BaseModel):
     """Actions that only a person can take. No tool exists for them and no setting can add one."""
     min_tool_calls: int = MIN_TOOL_CALLS
     max_tool_calls: int = MAX_TOOL_CALLS
+    min_people_per_run: int = MIN_PEOPLE_PER_RUN
+    max_people_per_run: int = MAX_PEOPLE_PER_RUN
