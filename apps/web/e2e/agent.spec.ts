@@ -17,6 +17,11 @@ test("assistant: a free-text request becomes a draft that avoids the CRITICAL co
   await expect(result.getByText(format(m.agentRun.avoidedDescription, { rules: AVOIDED_RULE }))).toBeVisible();
   await expect(result.getByText(m.sod.noneTitle)).toBeVisible();
 
+  // Steps read as words, not as the raw data of the tool call.
+  await result.getByRole("button", { name: m.agentTool.find_employee.name }).click();
+  await expect(result.getByText(format(m.agentStep.foundEmployees, { count: 1 }))).toBeVisible();
+  await expect(result.getByText("full_name")).toHaveCount(0);
+
   // The agent stops at a draft: submitting and approving stay with people.
   await result.getByRole("link").click();
   await expect(page).toHaveURL(/\/requests\/[^/]+$/);
