@@ -4,6 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useMemo } from "react";
 import { Controller, useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 
@@ -29,42 +31,46 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
-import { REQUEST_TYPE_LABEL } from "@/lib/labels";
 import type { Employee, RequestType } from "@/lib/types";
 
 const REQUEST_TYPES = ["ONBOARDING", "INTERNAL_TRANSFER", "OFFBOARDING"] as const satisfies readonly RequestType[];
 const REASON_MAX_LENGTH = 500;
 
-const schema = z
-  .object({
-    type: z.enum(REQUEST_TYPES),
-    employee_id: z.string().min(1, "Chọn nhân sự"),
-    to_department: z.string(),
-    to_title: z.string(),
-    handover_keep_old_access: z.boolean(),
-    reason: z.string().max(REASON_MAX_LENGTH, `Tối đa ${REASON_MAX_LENGTH} ký tự`),
-  })
-  .refine((values) => values.type === "OFFBOARDING" || (values.to_department && values.to_title), {
-    message: "Chọn phòng ban và chức danh mới",
-    path: ["to_title"],
-  });
+type FormT = ReturnType<typeof useTranslations<"requestForm">>;
 
-type FormValues = z.infer<typeof schema>;
+const buildSchema = (t: FormT) =>
+  z
+    .object({
+      type: z.enum(REQUEST_TYPES),
+      employee_id: z.string().min(1, t("errors.employeeRequired")),
+      to_department: z.string(),
+      to_title: z.string(),
+      handover_keep_old_access: z.boolean(),
+      reason: z.string().max(REASON_MAX_LENGTH, t("errors.reasonTooLong", { max: REASON_MAX_LENGTH })),
+    })
+    .refine((values) => values.type === "OFFBOARDING" || (values.to_department && values.to_title), {
+      message: t("errors.roleRequired"),
+      path: ["to_title"],
+    });
+
+type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 type FormControl = Control<FormValues>;
 
-const describeEmployee = (employee: Employee) =>
-  employee.status === "TERMINATED"
-    ? `${employee.full_name} (${employee.email}, đã nghỉ)`
-    : `${employee.full_name} (${employee.email})`;
+const describeEmployee = (t: FormT, employee: Employee) => {
+  const values = { name: employee.full_name, email: employee.email };
+  return employee.status === "TERMINATED" ? t("terminatedEmployeeOption", values) : t("employeeOption", values);
+};
 
 function RequestTypeField({ control }: { control: FormControl }) {
+  const t = useTranslations("requestForm");
+  const typeLabel = useTranslations("requestType");
   return (
     <Controller
       control={control}
       name="type"
       render={({ field }) => (
         <FieldSet>
-          <FieldLegend variant="label">Loại yêu cầu</FieldLegend>
+          <FieldLegend variant="label">{t("type")}</FieldLegend>
           <ToggleGroup
             type="single"
             variant="outline"
@@ -75,7 +81,7 @@ function RequestTypeField({ control }: { control: FormControl }) {
           >
             {REQUEST_TYPES.map((type) => (
               <ToggleGroupItem key={type} value={type}>
-                {REQUEST_TYPE_LABEL[type]}
+                {typeLabel(type)}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -138,6 +144,9 @@ function SelectField({
 }
 
 export default function NewRequestPage() {
+  const t = useTranslations("requestForm");
+  const tCommon = useTranslations("common");
+  const schema = useMemo(() => buildSchema(t), [t]);
   const router = useRouter();
   const queryClient = useQueryClient();
   const employees = useQuery({ queryKey: ["employees"], queryFn: api.listEmployees });
@@ -172,22 +181,19 @@ export default function NewRequestPage() {
 
   const [type, department, employeeId] = useWatch({ control, name: ["type", "to_department", "employee_id"] });
   const employee = employees.data?.find((candidate) => candidate.id === employeeId);
-  const employeeOptions = employees.data?.map((item) => ({ value: item.id, label: describeEmployee(item) })) ?? [];
+  const employeeOptions = employees.data?.map((item) => ({ value: item.id, label: describeEmployee(t, item) })) ?? [];
   const departmentOptions = [...new Set(roles.data?.map((role) => role.department))].map((name) => ({ value: name, label: name }));
   const titleOptions =
     roles.data?.filter((role) => role.department === department).map((role) => ({ value: role.title, label: role.title })) ?? [];
   const currentRole = type === "ONBOARDING" || !employee ? "" : `${employee.department} / ${employee.title}`;
-  const currentRolePlaceholder = type === "ONBOARDING" ? "Nhân sự mới, chưa có vai trò" : "Tự điền sau khi chọn nhân sự";
+  const currentRolePlaceholder = type === "ONBOARDING" ? t("currentRoleNewHire") : t("currentRoleAuto");
   const lookupError = employees.error ?? roles.error;
 
   return (
     <>
-      <PageHeader
-        title="Tạo yêu cầu"
-        description="Yêu cầu được lưu ở trạng thái DRAFT. Chưa có thay đổi nào trên hệ thống thật cho tới khi IT_ADMIN duyệt."
-      />
+      <PageHeader title={t("title")} description={t("description")} />
 
-      {lookupError && <ErrorAlert title="Không tải được danh sách nhân sự và vai trò" error={lookupError} />}
+      {lookupError && <ErrorAlert title={t("lookupError")} error={lookupError} />}
 
       <Card className="max-w-2xl">
         <form onSubmit={handleSubmit((values) => create.mutate(values))} className="flex flex-col gap-4">
@@ -198,40 +204,38 @@ export default function NewRequestPage() {
               <SelectField
                 control={control}
                 name="employee_id"
-                label="Nhân sự"
-                placeholder={employees.isPending ? "Đang tải…" : "Chọn nhân sự"}
+                label={t("employee")}
+                placeholder={employees.isPending ? tCommon("loadingEllipsis") : t("employeePlaceholder")}
                 options={employeeOptions}
                 isDisabled={employees.isPending}
               />
 
               <Field>
-                <FieldLabel htmlFor="current_role">Phòng ban và chức danh hiện tại</FieldLabel>
+                <FieldLabel htmlFor="current_role">{t("currentRole")}</FieldLabel>
                 <Input id="current_role" value={currentRole} placeholder={currentRolePlaceholder} readOnly />
               </Field>
 
               {type === "OFFBOARDING" ? (
                 <Alert>
                   <UserMinus />
-                  <AlertTitle>Thu hồi toàn bộ quyền</AlertTitle>
-                  <AlertDescription>
-                    Offboarding gỡ mọi quyền của nhân sự trên Google Workspace, GitHub, Jira và ERP.
-                  </AlertDescription>
+                  <AlertTitle>{t("offboardingTitle")}</AlertTitle>
+                  <AlertDescription>{t("offboardingDescription")}</AlertDescription>
                 </Alert>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <SelectField
                     control={control}
                     name="to_department"
-                    label="Phòng ban mới"
-                    placeholder="Chọn phòng ban"
+                    label={t("toDepartment")}
+                    placeholder={t("toDepartmentPlaceholder")}
                     options={departmentOptions}
                     onValueChanged={() => setValue("to_title", "")}
                   />
                   <SelectField
                     control={control}
                     name="to_title"
-                    label="Chức danh mới"
-                    placeholder={department ? "Chọn chức danh" : "Chọn phòng ban trước"}
+                    label={t("toTitle")}
+                    placeholder={department ? t("toTitlePlaceholder") : t("toTitleNeedsDepartment")}
                     options={titleOptions}
                     isDisabled={!department}
                   />
@@ -250,8 +254,8 @@ export default function NewRequestPage() {
                         onCheckedChange={(checked) => field.onChange(checked === true)}
                       />
                       <FieldContent>
-                        <FieldLabel htmlFor="handover_keep_old_access">Giữ quyền vai trò cũ 30 ngày để bàn giao</FieldLabel>
-                        <FieldDescription>Rule Engine sẽ kiểm tra SoD trên tập quyền cộng dồn.</FieldDescription>
+                        <FieldLabel htmlFor="handover_keep_old_access">{t("keepOldAccess")}</FieldLabel>
+                        <FieldDescription>{t("keepOldAccessHint")}</FieldDescription>
                       </FieldContent>
                     </Field>
                   )}
@@ -259,25 +263,25 @@ export default function NewRequestPage() {
               )}
 
               <Field data-invalid={Boolean(formState.errors.reason)}>
-                <FieldLabel htmlFor="reason">Lý do hoặc ghi chú</FieldLabel>
+                <FieldLabel htmlFor="reason">{t("reason")}</FieldLabel>
                 <Textarea
                   id="reason"
                   rows={3}
-                  placeholder="Ví dụ: chuyển sang nhóm Platform từ 02/01, cần bàn giao dự án FIN"
+                  placeholder={t("reasonPlaceholder")}
                   aria-invalid={Boolean(formState.errors.reason)} {...register("reason")} />
                 {formState.errors.reason && <FieldError errors={[formState.errors.reason]} />}
               </Field>
 
-              {create.error && <ErrorAlert title="Không tạo được yêu cầu" error={create.error} />}
+              {create.error && <ErrorAlert title={t("createFailed")} error={create.error} />}
             </FieldGroup>
           </CardContent>
           <CardFooter className="gap-2">
             <Button type="submit" disabled={create.isPending}>
               {create.isPending ? <Spinner data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-              Tạo yêu cầu
+              {t("submit")}
             </Button>
             <Button type="button" variant="outline" onClick={() => router.back()}>
-              Hủy
+              {tCommon("cancel")}
             </Button>
           </CardFooter>
         </form>

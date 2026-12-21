@@ -9,6 +9,9 @@
 - requests/[id]/action-bar.tsx
 - audit-logs/page.tsx
 - alerts/page.tsx
+- assistant/page.tsx (gửi yêu cầu bằng lời cho agent)
+- agent/page.tsx (quản lý agent: cấu hình, lịch sử chạy)
+- policy/page.tsx (bộ luật: soạn bản nháp, xem ảnh hưởng, duyệt, lịch sử phiên bản)
 ### Gọi API
 - lib/api.ts dùng axios kèm Bearer token
 - lib/session.ts lưu phiên đăng nhập
@@ -36,6 +39,19 @@
 - POST /requests/{id}/rollback
 ### audit_logs.py
 - GET /audit-logs
+### agent.py
+- GET /agent
+- PUT /agent/configuration (chỉ IT_ADMIN)
+- GET /agent/runs
+- POST /agent/runs
+### policy.py
+- GET /policy
+- GET /policy/versions
+- GET /policy/versions/{number}
+- GET /policy/versions/{number}/impact
+- PUT /policy/draft (chỉ IT_ADMIN)
+- POST /policy/versions/{number}/submit, withdraw, discard, restore (chỉ IT_ADMIN)
+- POST /policy/versions/{number}/approve, reject (HR_MANAGER hoặc IT_ADMIN không tham gia soạn)
 ### deps.py
 - get_current_actor giải mã JWT
 - get_provisioning_facade
@@ -65,6 +81,10 @@
 - Kiểm mọi bước chuyển trạng thái
 
 ## 4. Rule Engine
+### policies/access-rules.yaml
+- Phiên bản 1 của luật SoD, baseline vai trò, quyền nhạy cảm
+- Từ phiên bản 2: sửa ở màn hình Bộ luật, lưu trong POLICY_STORE_DIR
+- Sai cấu trúc thì API không khởi động
 ### role_baseline.py
 - resolve_target_permissions
 - annotate_planned_changes
@@ -73,11 +93,19 @@
 - Kết quả ADD, KEEP, REVOKE
 ### sod.py
 - evaluate_sod_conflicts
-- SOD-001 đến SOD-006
+- Bộ luật gốc có 18 vai trò và SOD-001 đến SOD-012
 - CRITICAL chặn thực thi
 ### blast_radius.py
 - build_blast_radius
 - Repo, PR, ticket, drive, lịch, chứng từ ERP
+
+### policy_changes.py và policy_impact.py
+- So hai phiên bản, tính nhân viên và vai trò bị ảnh hưởng
+### Vòng đời một phiên bản
+- DRAFT, PENDING_APPROVAL, ACTIVE; mỗi lúc chỉ một bản đang mở
+- Người soạn không được tự duyệt; duyệt xong có hiệu lực ngay
+- Lấy lại bản cũ cũng tạo bản nháp mới và phải duyệt
+- Agent chỉ đọc luật đang hiệu lực, không sửa được
 
 ## 5. Provisioners
 ### ProvisionerFactory
@@ -108,7 +136,7 @@
 ## 7. AI Risk Explainer
 ### Đầu vào
 - Kết quả SoD và blast radius từ Rule Engine
-- sod-rules.md và offboarding-checklist.md
+- Rủi ro, cách xử lý lấy từ luật đang hiệu lực; offboarding-checklist.md
 ### LlmRiskExplainer
 - gpt-4o-mini, structured output
 - Timeout 12 giây, thử lại 1 lần
@@ -119,3 +147,17 @@
 - Tóm tắt rủi ro
 - Trích dẫn policy
 - Gợi ý bàn giao
+
+## 8. Agent điều phối
+### AgentService
+- Nhận yêu cầu bằng lời, nhiều nhất chỉ tạo DRAFT
+- Kiểm và mô phỏng lại mọi đề xuất bằng Rule Engine
+- Gặp SoD CRITICAL do giữ quyền cũ thì bỏ phần đó, chạy lại dry-run
+### AgentToolbox
+- 6 công cụ chỉ đọc
+- Không có công cụ gửi duyệt, thực thi, từ chối, rollback
+### LlmPlanner và RuleBasedPlanner
+- Không có key hoặc LLM lỗi thì dùng RuleBasedPlanner
+### Quản lý
+- Bật tắt, model, giới hạn lượt gọi, công cụ
+- Ghi audit UPDATE_AGENT và RUN_AGENT

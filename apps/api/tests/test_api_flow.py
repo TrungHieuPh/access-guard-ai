@@ -72,6 +72,7 @@ def test_offboarding_end_to_end_over_http(client: TestClient) -> None:
 
     logs = client.get("/audit-logs", headers=admin_headers).json()
     assert [log["action"] for log in reversed(logs)] == [
+        "DRIFT_SCAN",
         "CREATE_REQUEST",
         "RUN_DRY_RUN",
         "SUBMIT_FOR_APPROVAL",

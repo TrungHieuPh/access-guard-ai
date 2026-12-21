@@ -1,34 +1,38 @@
 import { Check, Minus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Fragment } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ACTION_META, SYSTEM_LABEL } from "@/lib/labels";
+import { ACTION_STYLE, SYSTEM_LABEL } from "@/lib/labels";
 import { SYSTEMS, type ChangeAction, type DiffItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const CHANGE_ACTIONS: ChangeAction[] = ["ADD", "KEEP", "REVOKE"];
 const COLUMN_COUNT = 5;
 
-const HasPermission = ({ isPresent }: { isPresent: boolean }) =>
-  isPresent ? (
-    <Check className="mx-auto size-4" aria-label="có" />
+function HasPermission({ isPresent }: { isPresent: boolean }) {
+  const t = useTranslations("diff");
+  return isPresent ? (
+    <Check className="mx-auto size-4" aria-label={t("present")} />
   ) : (
-    <Minus className="mx-auto size-4 text-muted-foreground" aria-label="không" />
+    <Minus className="mx-auto size-4 text-muted-foreground" aria-label={t("absent")} />
   );
+}
 
 export function DiffSummary({ diff }: { diff: DiffItem[] }) {
+  const t = useTranslations("changeAction");
   return (
     <dl className="flex flex-wrap gap-6">
       {CHANGE_ACTIONS.map((action) => {
-        const meta = ACTION_META[action];
+        const style = ACTION_STYLE[action];
         return (
           <div key={action} className="flex flex-col">
-            <dd className={cn("text-xl font-semibold tabular-nums", meta.textClass)}>
-              {meta.sign}
+            <dd className={cn("text-xl font-semibold tabular-nums", style.textClass)}>
+              {style.sign}
               {diff.filter((item) => item.action === action).length}
             </dd>
-            <dt className="text-xs text-muted-foreground">{meta.label}</dt>
+            <dt className="text-xs text-muted-foreground">{t(action)}</dt>
           </div>
         );
       })}
@@ -37,11 +41,12 @@ export function DiffSummary({ diff }: { diff: DiffItem[] }) {
 }
 
 function DiffRow({ item }: { item: DiffItem }) {
-  const meta = ACTION_META[item.action];
+  const t = useTranslations("changeAction");
+  const style = ACTION_STYLE[item.action];
   return (
-    <TableRow className={meta.rowClass}>
-      <TableCell className={cn("font-semibold", meta.textClass)}>
-        {meta.sign} {meta.label}
+    <TableRow className={style.rowClass}>
+      <TableCell className={cn("font-semibold", style.textClass)}>
+        {style.sign} {t(item.action)}
       </TableCell>
       <TableCell className="whitespace-normal">
         <span className="flex flex-wrap items-center gap-2">
@@ -61,15 +66,16 @@ function DiffRow({ item }: { item: DiffItem }) {
 }
 
 export function DiffTable({ diff }: { diff: DiffItem[] }) {
+  const t = useTranslations("diff");
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-28">Thay đổi</TableHead>
-          <TableHead>Tài nguyên</TableHead>
-          <TableHead>Quyền</TableHead>
-          <TableHead className="w-16 text-center">Trước</TableHead>
-          <TableHead className="w-16 text-center">Sau</TableHead>
+          <TableHead className="w-28">{t("change")}</TableHead>
+          <TableHead>{t("resource")}</TableHead>
+          <TableHead>{t("permission")}</TableHead>
+          <TableHead className="w-16 text-center">{t("before")}</TableHead>
+          <TableHead className="w-16 text-center">{t("after")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -85,7 +91,7 @@ export function DiffTable({ diff }: { diff: DiffItem[] }) {
               {items.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={COLUMN_COUNT} className="text-muted-foreground">
-                    Không có quyền, không thay đổi
+                    {t("noPermissions")}
                   </TableCell>
                 </TableRow>
               ) : (

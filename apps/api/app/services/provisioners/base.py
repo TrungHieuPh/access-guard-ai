@@ -1,6 +1,7 @@
 """Provisioner contracts, split by capability (ISP): read-only vs state-mutating."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from typing import ClassVar
 
 from app.core.enums import SystemType
@@ -18,6 +19,14 @@ class AccountReader(ABC):
     async def get_diff(self, employee_id: str, target: frozenset[AccountPermissionSchema]) -> list[PlannedChangeSchema]:
         current = await self.list_accounts(employee_id)
         return compute_permission_diff(current, target)
+
+
+async def read_permissions(readers: Iterable[AccountReader], employee_id: str) -> frozenset[AccountPermissionSchema]:
+    """Everything one employee holds across the given systems."""
+    held: set[AccountPermissionSchema] = set()
+    for reader in readers:
+        held |= await reader.list_accounts(employee_id)
+    return frozenset(held)
 
 
 class AccountWriter(ABC):

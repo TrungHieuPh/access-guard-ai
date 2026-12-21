@@ -18,6 +18,7 @@ const SEVERITY_VARIANT: Record<Severity, BadgeVariant> = {
   CRITICAL: "destructive",
   HIGH: "warning",
   MEDIUM: "secondary",
+  LOW: "outline",
 };
 
 export const StatusBadge = ({ status }: { status: RequestStatus }) => (

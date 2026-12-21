@@ -1,19 +1,45 @@
 """Storage contracts (DIP). Services depend on these Protocols, never on a concrete store.
 
-Today the only implementation is in-memory (in_memory.py); a SQLAlchemy/PostgreSQL one replaces it later
-without touching the facade.
+Today everything is in-memory (in_memory.py) except the policy versions, kept in a file (file_policy.py).
+A SQLAlchemy/PostgreSQL implementation replaces both later without touching the services.
 """
 
 from typing import Protocol
 
 from app.schemas.account import AccountPermissionSchema
+from app.schemas.agent import AgentConfigurationSchema, AgentRunSchema
+from app.schemas.alert import DriftAlertSchema
+from app.schemas.policy import AccessPolicy
+from app.schemas.policy_version import PolicyVersionSchema
 from app.schemas.request import AccessRequestSchema, AuditLogSchema, EmployeeSchema, JobRoleSchema
-from app.services.commands.base import PermissionSnapshot
+from app.services.commands.base import ExecutionSnapshot
 from app.services.rule_engine.blast_radius import ImpactedResource
 
 
-class DirectoryRepository(Protocol):
-    """HR directory, role baselines (policies/role-access.md) and the assets each employee owns."""
+class ActivePolicySource(Protocol):
+    """The rules in force right now. All that the Rule Engine callers and the agent get: it has no write method."""
+
+    def get_active_policy(self) -> AccessPolicy: ...
+
+
+class PolicyVersionRepository(ActivePolicySource, Protocol):
+    """Every version of the access rules. There is always exactly one active version, and no delete."""
+
+    async def get_active(self) -> PolicyVersionSchema: ...
+
+    async def get(self, number: int) -> PolicyVersionSchema:
+        """Raises NotFoundError when the version does not exist."""
+        ...
+
+    async def list_newest_first(self) -> list[PolicyVersionSchema]: ...
+
+    async def save(self, *changed_versions: PolicyVersionSchema) -> None:
+        """All or nothing: activating a version and closing the previous one must land together."""
+        ...
+
+
+class DirectoryReader(Protocol):
+    """HR directory, role baselines (from the rules in force) and the assets each employee owns."""
 
     async def list_employees(self) -> list[EmployeeSchema]: ...
 
@@ -21,13 +47,21 @@ class DirectoryRepository(Protocol):
         """Raises NotFoundError when the employee does not exist."""
         ...
 
-    async def list_job_roles(self) -> list[JobRoleSchema]: ...
+    async def list_job_roles(self) -> list[JobRoleSchema]:
+        """Only the roles that can be requested (enabled)."""
+        ...
 
     async def get_role_baseline(self, job_role: JobRoleSchema) -> frozenset[AccountPermissionSchema]:
-        """Raises NotFoundError when the role has no baseline."""
+        """Disabled roles included: people may still be in one. Raises NotFoundError for unknown roles."""
         ...
 
     async def list_owned_assets(self, employee_id: str) -> list[ImpactedResource]: ...
+
+
+class DirectoryRepository(DirectoryReader, Protocol):
+    """Kept apart from DirectoryReader so that read-only callers (the agent) never see the write."""
+
+    async def save_employee(self, employee: EmployeeSchema) -> None: ...
 
 
 class AccessRequestRepository(Protocol):
@@ -43,12 +77,26 @@ class AccessRequestRepository(Protocol):
 
 
 class SnapshotRepository(Protocol):
-    """Pre-execution permission snapshots, the only source of truth for rollback."""
+    """Pre-execution snapshots (permissions and HR record), the only source of truth for rollback."""
 
-    async def save(self, request_id: str, snapshot: PermissionSnapshot) -> None: ...
+    async def save(self, request_id: str, snapshot: ExecutionSnapshot) -> None: ...
 
-    async def get(self, request_id: str) -> PermissionSnapshot:
+    async def get(self, request_id: str) -> ExecutionSnapshot:
         """Raises NotFoundError when the request was never executed."""
+        ...
+
+
+class DriftAlertRepository(Protocol):
+    async def next_alert_id(self) -> str: ...
+
+    async def save(self, alert: DriftAlertSchema) -> None: ...
+
+    async def get(self, alert_id: str) -> DriftAlertSchema:
+        """Raises NotFoundError when the alert does not exist."""
+        ...
+
+    async def list_all(self) -> list[DriftAlertSchema]:
+        """Oldest first."""
         ...
 
 
@@ -62,3 +110,19 @@ class AuditLogRepository(Protocol):
     async def count(self) -> int: ...
 
     async def list_newest_first(self) -> list[AuditLogSchema]: ...
+
+
+class AgentConfigurationRepository(Protocol):
+    async def get(self) -> AgentConfigurationSchema: ...
+
+    async def save(self, configuration: AgentConfigurationSchema) -> None: ...
+
+
+class AgentRunRepository(Protocol):
+    async def next_run_id(self) -> str: ...
+
+    async def save(self, run: AgentRunSchema) -> None: ...
+
+    async def list_newest_first(self, *, limit: int, actor_id: str | None = None) -> list[AgentRunSchema]:
+        """`actor_id` keeps only the runs that person started."""
+        ...

@@ -1,4 +1,4 @@
-"""Demo data: HR directory, role baselines (policies/role-access.md), current holdings and owned assets.
+"""Demo data: HR directory, current holdings and owned assets.
 
 Mirrors apps/web/src/lib/mock/seed.ts so the UI shows the same scenarios against the real API.
 """
@@ -6,8 +6,10 @@ Mirrors apps/web/src/lib/mock/seed.ts so the UI shows the same scenarios against
 from app.core.enums import EmployeeStatus, ImpactKind, Role, SystemType
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.request import EmployeeSchema, JobRoleSchema
+from app.services.policy_catalog import get_seed_policy
 from app.services.provisioners.factory import MOCK_PROVISIONER_CLASSES
 from app.services.provisioners.mock_store import MockSystemStore
+from app.services.repositories import ActivePolicySource
 from app.services.repositories.in_memory import InMemoryDirectoryRepository
 from app.services.rule_engine.blast_radius import ImpactedResource
 
@@ -29,16 +31,6 @@ def _role(department: str, title: str) -> JobRoleSchema:
     return JobRoleSchema(department=department, title=title)
 
 
-_SOFTWARE_ENGINEER_BASE: PermissionSet = frozenset(
-    {
-        _perm(GWS, "Account", "User"),
-        _perm(GWS, "Group eng@", "Member"),
-        _perm(GWS, "Shared Drive Engineering", "Editor"),
-        _perm(GITHUB, "Org acme", "Member"),
-        _perm(GITHUB, "Team engineering", "Write"),
-    }
-)
-
 SOFTWARE_ENGINEER = _role("Engineering", "Software Engineer")
 TECH_LEAD = _role("Engineering", "Tech Lead")
 ACCOUNTANT = _role("Finance", "Accountant")
@@ -46,50 +38,8 @@ FINANCE_MANAGER = _role("Finance", "Finance Manager")
 HR_SPECIALIST = _role("HR", "HR Specialist")
 IT_ADMINISTRATOR = _role("IT", "IT Administrator")
 
-ROLE_BASELINES: dict[JobRoleSchema, PermissionSet] = {
-    SOFTWARE_ENGINEER: _SOFTWARE_ENGINEER_BASE | {_perm(JIRA, "Project ENG", "Developer")},
-    TECH_LEAD: _SOFTWARE_ENGINEER_BASE
-    | {_perm(GITHUB, "Product repos", "Maintain"), _perm(JIRA, "Project ENG", "Project Admin")},
-    ACCOUNTANT: frozenset(
-        {
-            _perm(GWS, "Account", "User"),
-            _perm(GWS, "Group finance@", "Member"),
-            _perm(GWS, "Shared Drive Finance", "Editor"),
-            _perm(JIRA, "Project FIN", "User"),
-            _perm(ERP, "AP", "Create Vendor Invoice"),
-        }
-    ),
-    FINANCE_MANAGER: frozenset(
-        {
-            _perm(GWS, "Account", "User"),
-            _perm(GWS, "Group finance@", "Member"),
-            _perm(GWS, "Group managers@", "Member"),
-            _perm(GWS, "Shared Drive Finance", "Manager"),
-            _perm(JIRA, "Project FIN", "Project Admin"),
-            _perm(ERP, "AP", "Approve Payment"),
-            _perm(ERP, "GL", "View Reports"),
-        }
-    ),
-    HR_SPECIALIST: frozenset(
-        {
-            _perm(GWS, "Account", "User"),
-            _perm(GWS, "Group hr@", "Member"),
-            _perm(GWS, "Shared Drive HR-Confidential", "Editor"),
-            _perm(JIRA, "Project HR", "User"),
-            _perm(ERP, "HR", "Employee Record Edit"),
-            _perm(ERP, "Payroll", "View"),
-        }
-    ),
-    IT_ADMINISTRATOR: frozenset(
-        {
-            _perm(GWS, "Account", "User"),
-            _perm(GWS, "Admin Console", "User Management Admin"),
-            _perm(GITHUB, "Org acme", "Owner"),
-            _perm(JIRA, "JIRA", "Administrator"),
-            _perm(ERP, "Admin", "User Admin"),
-        }
-    ),
-}
+# What people were given in the past; the baselines in force come from the policy repository.
+ROLE_BASELINES: dict[JobRoleSchema, PermissionSet] = get_seed_policy().permissions_by_role()
 
 
 def _employee(
@@ -169,5 +119,5 @@ def build_seeded_system_store() -> MockSystemStore:
     return store
 
 
-def build_seeded_directory() -> InMemoryDirectoryRepository:
-    return InMemoryDirectoryRepository([employee.model_copy() for employee in EMPLOYEES], ROLE_BASELINES, OWNED_ASSETS)
+def build_seeded_directory(policy_source: ActivePolicySource) -> InMemoryDirectoryRepository:
+    return InMemoryDirectoryRepository([employee.model_copy() for employee in EMPLOYEES], policy_source, OWNED_ASSETS)

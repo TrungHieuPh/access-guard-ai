@@ -124,7 +124,7 @@ export const ALERTS: DriftAlert[] = [
   {
     id: "ALT-01",
     kind: "GHOST_ACCOUNT",
-    severity: "CRITICAL",
+    severity: "HIGH",
     employee: EMPLOYEES[3],
     system: "GITHUB",
     detail: "Đã nghỉ việc từ 28/11/2026 nhưng vẫn là member org acme với quyền Maintain trên repo sản phẩm.",

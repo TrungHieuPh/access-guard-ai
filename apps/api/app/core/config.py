@@ -1,6 +1,9 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+API_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -17,8 +20,13 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:3000"]
 
+    # Approved versions of the access rules. policies/access-rules.yaml is only used while this is empty.
+    policy_store_dir: Path = API_ROOT / "data"
+
     openai_api_key: str | None = None
     llm_model: str = "gpt-4o-mini"
+    # Models an IT_ADMIN may pick for the access agent; llm_model is always allowed.
+    agent_allowed_models: list[str] = ["gpt-4o-mini", "gpt-4o"]
     embedding_model: str = "text-embedding-3-small"
 
     langfuse_public_key: str | None = None

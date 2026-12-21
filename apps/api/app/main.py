@@ -1,13 +1,26 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import alerts, audit_logs, auth, directory, requests
+from app.api import agent, alerts, audit_logs, auth, directory, policy, requests
+from app.api.deps import get_service_container
 from app.api.errors import register_exception_handlers
 from app.core.config import get_settings
 
 settings = get_settings()
 
-app = FastAPI(title=settings.app_name)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Run the first drift scan at startup so the audit log and alerts reflect the seeded state."""
+    build_container = app.dependency_overrides.get(get_service_container, get_service_container)
+    await build_container().facade.scan_drift()
+    yield
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,7 +32,7 @@ app.add_middleware(
 
 register_exception_handlers(app)
 
-for module in (auth, directory, requests, alerts, audit_logs):
+for module in (auth, directory, requests, alerts, audit_logs, agent, policy):
     app.include_router(module.router)
 
 

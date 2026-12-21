@@ -11,6 +11,7 @@ import {
   type RowData,
 } from "@tanstack/react-table";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Inbox } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import { EmptyScreen } from "@/components/empty-screen";
@@ -106,6 +107,7 @@ function TablePagination({
   onPageIndexChange: (pageIndex: number) => void;
   onPageSizeChange: (pageSize: number) => void;
 }) {
+  const t = useTranslations("pagination");
   const { pageIndex, pageSize } = pagination;
   const firstRow = pageIndex * pageSize + 1;
   const lastRow = Math.min(rowCount, firstRow + pageSize - 1);
@@ -114,13 +116,13 @@ function TablePagination({
   const canGoForward = pageIndex < lastPageIndex;
 
   return (
-    <nav aria-label="Phân trang" className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+    <nav aria-label={t("label")} className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
       <p className="tabular-nums">
-        Dòng {firstRow} đến {lastRow} trong {rowCount}
+        {t("range", { first: firstRow, last: lastRow, total: rowCount })}
       </p>
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">
-          <span id="page-size-label">Số dòng mỗi trang</span>
+          <span id="page-size-label">{t("pageSize")}</span>
           <Select value={String(pageSize)} onValueChange={(value) => onPageSizeChange(Number(value))}>
             <SelectTrigger size="sm" aria-labelledby="page-size-label" className="w-20">
               <SelectValue />
@@ -137,24 +139,24 @@ function TablePagination({
           </Select>
         </div>
         <span className="tabular-nums">
-          Trang {pageIndex + 1} / {lastPageIndex + 1}
+          {t("page", { current: pageIndex + 1, total: lastPageIndex + 1 })}
         </span>
         <div className="flex items-center gap-1">
-          <PageButton label="Trang đầu" icon={<ChevronsLeft />} isDisabled={!canGoBack} onClick={() => onPageIndexChange(0)} />
+          <PageButton label={t("first")} icon={<ChevronsLeft />} isDisabled={!canGoBack} onClick={() => onPageIndexChange(0)} />
           <PageButton
-            label="Trang trước"
+            label={t("previous")}
             icon={<ChevronLeft />}
             isDisabled={!canGoBack}
             onClick={() => onPageIndexChange(pageIndex - 1)}
           />
           <PageButton
-            label="Trang sau"
+            label={t("next")}
             icon={<ChevronRight />}
             isDisabled={!canGoForward}
             onClick={() => onPageIndexChange(pageIndex + 1)}
           />
           <PageButton
-            label="Trang cuối"
+            label={t("last")}
             icon={<ChevronsRight />}
             isDisabled={!canGoForward}
             onClick={() => onPageIndexChange(lastPageIndex)}
