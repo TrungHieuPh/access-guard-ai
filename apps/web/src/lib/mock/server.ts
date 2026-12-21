@@ -8,6 +8,7 @@ import type {
   AuditLog,
   CreateRequestInput,
   DriftAlert,
+  Employee,
   Entitlement,
   RequestStatus,
   Role,
@@ -32,7 +33,8 @@ function fnv1a(text: string): string {
 }
 
 const holdings: Record<string, Entitlement[]> = clone(HOLDINGS);
-const snapshots: Record<string, Entitlement[]> = {};
+const snapshots: Record<string, { entitlements: Entitlement[]; employee: Employee }> = {};
+const employees: Employee[] = clone(EMPLOYEES);
 const alerts: DriftAlert[] = clone(ALERTS);
 const logs: AuditLog[] = [];
 const requests: AccessRequest[] = [];
@@ -81,7 +83,7 @@ function requireItAdmin() {
 }
 
 function buildRequest(input: CreateRequestInput, createdBy: string, createdAt: string): AccessRequest {
-  const employee = EMPLOYEES.find((e) => e.id === input.employee_id);
+  const employee = employees.find((e) => e.id === input.employee_id);
   if (!employee) throw new Error(`Không tìm thấy nhân sự ${input.employee_id}`);
   const currentRole = { department: employee.department, title: employee.title };
   return {
@@ -97,6 +99,23 @@ function buildRequest(input: CreateRequestInput, createdBy: string, createdAt: s
     created_at: createdAt,
     dry_run: null,
   };
+}
+
+function saveEmployee(changes: Pick<Employee, "id"> & Partial<Employee>) {
+  const employee = employees.find((candidate) => candidate.id === changes.id);
+  if (employee) Object.assign(employee, changes);
+}
+
+/** Same rule as the API: executing a request also updates the HR record. */
+function applyToEmployeeRecord({ type, employee, to_role }: AccessRequest) {
+  if (type === "OFFBOARDING") saveEmployee({ id: employee.id, status: "TERMINATED" });
+  else if (to_role) saveEmployee({ id: employee.id, ...to_role, status: "ACTIVE" });
+}
+
+// The agent and the rule versions need the backend; a fake one would show answers nobody computed.
+async function rejectBackendOnlyCall(): Promise<never> {
+  await delay();
+  throw new Error("Mock mode không có agent và bộ luật. Đặt NEXT_PUBLIC_USE_MOCK=false và chạy apps/api để dùng.");
 }
 
 function computeDryRun(request: AccessRequest) {
@@ -168,7 +187,7 @@ export const mockApi: Api = {
 
   async listEmployees() {
     await delay(100);
-    return clone(EMPLOYEES);
+    return clone(employees);
   },
 
   async listRequests() {
@@ -213,7 +232,9 @@ export const mockApi: Api = {
         throw new Error(`Bị Rule Engine chặn do xung đột CRITICAL: ${blocking.map((v) => v.rule_id).join(", ")}.`);
       }
       const employeeId = request.employee.id;
-      snapshots[request.id] = clone(holdings[employeeId] ?? []);
+      const employee = employees.find((candidate) => candidate.id === employeeId) ?? request.employee;
+      snapshots[request.id] = clone({ entitlements: holdings[employeeId] ?? [], employee });
+      applyToEmployeeRecord(request);
       holdings[employeeId] = entitlementsAfter(request.dry_run!.diff);
       request.status = "EXECUTED";
       appendLog("APPROVED_AND_EXECUTED", request.id, `Đã áp dụng ${request.dry_run!.diff.length} thay đổi trên 4 hệ thống`);
@@ -232,7 +253,9 @@ export const mockApi: Api = {
     transition(id, (request) => {
       requireItAdmin();
       requireStatus(request, "EXECUTED");
-      holdings[request.employee.id] = snapshots[request.id];
+      const { entitlements, employee } = snapshots[request.id];
+      holdings[employee.id] = entitlements;
+      saveEmployee(employee);
       request.status = "ROLLED_BACK";
       appendLog("ROLLED_BACK", request.id, "Khôi phục quyền về snapshot trước khi thực thi");
     }),
@@ -276,4 +299,20 @@ export const mockApi: Api = {
     await delay();
     return clone([...logs].reverse());
   },
+
+  getAgentOverview: rejectBackendOnlyCall,
+  updateAgentConfiguration: rejectBackendOnlyCall,
+  getPolicyOverview: rejectBackendOnlyCall,
+  listPolicyVersions: rejectBackendOnlyCall,
+  getPolicyVersion: rejectBackendOnlyCall,
+  previewPolicyImpact: rejectBackendOnlyCall,
+  savePolicyDraft: rejectBackendOnlyCall,
+  restorePolicyVersion: rejectBackendOnlyCall,
+  submitPolicy: rejectBackendOnlyCall,
+  withdrawPolicy: rejectBackendOnlyCall,
+  discardPolicy: rejectBackendOnlyCall,
+  approvePolicy: rejectBackendOnlyCall,
+  rejectPolicy: rejectBackendOnlyCall,
+  listAgentRuns: rejectBackendOnlyCall,
+  runAgent: rejectBackendOnlyCall,
 };

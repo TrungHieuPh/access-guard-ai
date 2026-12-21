@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans, Quicksand } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { AppSidebar, MobileTopBar } from "@/components/app-sidebar";
+import { HtmlLang } from "@/components/html-lang";
 import { Providers } from "@/components/providers";
 import { SidebarInset } from "@/components/ui/sidebar";
+import { DEFAULT_LOCALE } from "@/i18n/config";
 
 import "./globals.css";
 
@@ -17,28 +21,40 @@ const jetbrainsMono = JetBrains_Mono({ variable: "--font-mono-jetbrains", subset
 
 const FONT_VARIABLES = [quicksand.variable, jakarta.variable, jetbrainsMono.variable].join(" ");
 
-export const metadata: Metadata = {
-  title: "ITOPS-19 Access Provisioning",
-  description: "AI Agent Onboarding/Offboarding: Dry-run, Blast Radius, SoD & Drift detection",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("metadata");
+  return { title: t("title"), description: t("description") };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${FONT_VARIABLES} h-full antialiased`}>
+    <html lang={DEFAULT_LOCALE} className={`${FONT_VARIABLES} h-full antialiased`}>
       <body className="min-h-full">
-        <Providers>
-          {/* usePathname suspends on dynamic routes (/requests/[id]) under cacheComponents. */}
-          <Suspense fallback={null}>
-            <AppSidebar />
-          </Suspense>
-          <SidebarInset className="min-w-0">
-            <Suspense fallback={null}>
-              <MobileTopBar />
-            </Suspense>
-            <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 px-4 py-6 md:px-8">{children}</div>
-          </SidebarInset>
-        </Providers>
+        {/* The locale comes from a cookie (request-time data), so the localized tree streams inside Suspense. */}
+        <Suspense fallback={null}>
+          <LocalizedShell>{children}</LocalizedShell>
+        </Suspense>
       </body>
     </html>
+  );
+}
+
+function LocalizedShell({ children }: { children: React.ReactNode }) {
+  return (
+    <NextIntlClientProvider>
+      <HtmlLang />
+      <Providers>
+        {/* usePathname suspends on dynamic routes (/requests/[id]) under cacheComponents. */}
+        <Suspense fallback={null}>
+          <AppSidebar />
+        </Suspense>
+        <SidebarInset className="min-w-0">
+          <Suspense fallback={null}>
+            <MobileTopBar />
+          </Suspense>
+          <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 px-4 py-6 md:px-8">{children}</div>
+        </SidebarInset>
+      </Providers>
+    </NextIntlClientProvider>
   );
 }

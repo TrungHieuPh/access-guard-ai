@@ -1,9 +1,21 @@
 "use client";
 
-import { BellRing, ClipboardList, ScrollText, ShieldCheck, TriangleAlert, UserCog } from "lucide-react";
+import {
+  BellRing,
+  Bot,
+  ClipboardList,
+  MessageSquareText,
+  Scale,
+  ScrollText,
+  ShieldCheck,
+  TriangleAlert,
+  UserCog,
+} from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 
+import { LocaleSwitcher } from "@/components/locale-switcher";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,12 +36,16 @@ import { useSession } from "@/lib/session";
 const LOGIN_PATH = "/login";
 
 const NAV_ITEMS = [
-  { href: "/requests", label: "Yêu cầu cấp quyền", icon: ClipboardList },
-  { href: "/alerts", label: "Ghost & Drift", icon: BellRing },
-  { href: "/audit-logs", label: "Audit log", icon: ScrollText },
-];
+  { href: "/requests", labelKey: "requests", icon: ClipboardList },
+  { href: "/assistant", labelKey: "assistant", icon: MessageSquareText },
+  { href: "/alerts", labelKey: "alerts", icon: BellRing },
+  { href: "/policy", labelKey: "policy", icon: Scale },
+  { href: "/audit-logs", labelKey: "auditLogs", icon: ScrollText },
+  { href: "/agent", labelKey: "agent", icon: Bot },
+] as const;
 
 export function AppSidebar() {
+  const t = useTranslations("nav");
   const pathname = usePathname();
   const session = useSession();
 
@@ -44,8 +60,8 @@ export function AppSidebar() {
               <Link href="/requests">
                 <ShieldCheck />
                 <span className="grid flex-1 text-left leading-tight">
-                  <span className="font-semibold">ITOPS-19</span>
-                  <span className="text-muted-foreground">Access provisioning</span>
+                  <span className="font-semibold">{t("brandTitle")}</span>
+                  <span className="text-muted-foreground">{t("brandSubtitle")}</span>
                 </span>
               </Link>
             </SidebarMenuButton>
@@ -57,12 +73,12 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+              {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => (
                 <SidebarMenuItem key={href}>
                   <SidebarMenuButton asChild isActive={pathname === href || pathname.startsWith(`${href}/`)}>
                     <Link href={href}>
                       <Icon />
-                      <span>{label}</span>
+                      <span>{t(labelKey)}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -76,7 +92,7 @@ export function AppSidebar() {
         {USE_MOCK && (
           <Alert variant="warning">
             <TriangleAlert />
-            <AlertDescription>Mock mode: dữ liệu giả trong trình duyệt.</AlertDescription>
+            <AlertDescription>{t("mockMode")}</AlertDescription>
           </Alert>
         )}
         <div className="flex flex-col gap-0.5 px-2 text-xs">
@@ -86,13 +102,14 @@ export function AppSidebar() {
               <span className="text-muted-foreground">{session.role}</span>
             </>
           ) : (
-            <span className="text-muted-foreground">Chưa chọn vai trò</span>
+            <span className="text-muted-foreground">{t("noRole")}</span>
           )}
         </div>
+        <LocaleSwitcher className="w-full" />
         <Button variant="outline" size="sm" asChild>
           <Link href={LOGIN_PATH}>
             <UserCog data-icon="inline-start" />
-            Đổi vai trò
+            {t("switchRole")}
           </Link>
         </Button>
       </SidebarFooter>
@@ -102,13 +119,14 @@ export function AppSidebar() {
 
 /** The sidebar is off-canvas below the md breakpoint, so small screens need a trigger. */
 export function MobileTopBar() {
+  const t = useTranslations("nav");
   const pathname = usePathname();
   if (pathname === LOGIN_PATH) return null;
 
   return (
     <header className="flex h-12 items-center gap-2 border-b px-4 md:hidden">
       <SidebarTrigger />
-      <span className="text-sm font-semibold">ITOPS-19</span>
+      <span className="text-sm font-semibold">{t("brandTitle")}</span>
     </header>
   );
 }

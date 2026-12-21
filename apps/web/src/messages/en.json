@@ -1,0 +1,584 @@
+{
+  "metadata": {
+    "title": "ITOPS-19 Access Provisioning",
+    "description": "AI Agent Onboarding/Offboarding: Dry-run, Blast Radius, SoD & Drift detection"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "loading": "Loading",
+    "loadingEllipsis": "Loading…",
+    "loadError": "Could not load data"
+  },
+  "localeSwitcher": {
+    "label": "Language",
+    "locales": {
+      "vi": "Tiếng Việt",
+      "en": "English"
+    }
+  },
+  "requestType": {
+    "ONBOARDING": "Onboarding",
+    "INTERNAL_TRANSFER": "Internal Transfer",
+    "OFFBOARDING": "Offboarding"
+  },
+  "changeAction": {
+    "ADD": "Add",
+    "KEEP": "Keep",
+    "REVOKE": "Revoke"
+  },
+  "nav": {
+    "brandTitle": "ITOPS-19",
+    "brandSubtitle": "Access provisioning",
+    "requests": "Access requests",
+    "assistant": "Access assistant",
+    "alerts": "Ghost & Drift",
+    "auditLogs": "Audit log",
+    "agent": "Agent management",
+    "mockMode": "Mock mode: fake data in the browser.",
+    "noRole": "No role selected",
+    "switchRole": "Switch role",
+    "policy": "Access rules"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "range": "Rows {first} to {last} of {total}",
+    "pageSize": "Rows per page",
+    "page": "Page {current} / {total}",
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page"
+  },
+  "login": {
+    "title": "ITOPS-19 Access Provisioning",
+    "subtitle": "Pick a demo role to sign in.",
+    "signInAs": "Continue as {title}",
+    "failed": "Sign-in failed",
+    "roles": {
+      "HR_MANAGER": {
+        "title": "HR Manager",
+        "capabilities": {
+          "primary": "Create Onboarding, Transfer and Offboarding requests",
+          "secondary": "Run Dry-run and submit for approval"
+        }
+      },
+      "IT_ADMIN": {
+        "title": "IT Admin",
+        "capabilities": {
+          "primary": "Approve and execute, or reject requests",
+          "secondary": "Roll back, remediate Ghost & Drift"
+        }
+      }
+    }
+  },
+  "requests": {
+    "title": "Access grant and revoke requests",
+    "description": "Every request must go through Dry-run and be approved by IT_ADMIN before it is executed.",
+    "create": "New request",
+    "emptyTitle": "No requests yet",
+    "emptyDescription": "Create an Onboarding, Internal Transfer or Offboarding request to get started.",
+    "columns": {
+      "id": "ID",
+      "type": "Type",
+      "employee": "Employee",
+      "roleChange": "Old and new role",
+      "roleChangeArrow": "moves to",
+      "status": "Status",
+      "createdAt": "Created"
+    }
+  },
+  "requestForm": {
+    "title": "New request",
+    "description": "The request is saved as DRAFT. Nothing changes on the real systems until IT_ADMIN approves it.",
+    "lookupError": "Could not load employees and roles",
+    "type": "Request type",
+    "employee": "Employee",
+    "employeePlaceholder": "Select an employee",
+    "employeeOption": "{name} ({email})",
+    "terminatedEmployeeOption": "{name} ({email}, left)",
+    "currentRole": "Current department and title",
+    "currentRoleNewHire": "New hire, no role yet",
+    "currentRoleAuto": "Filled in after you pick an employee",
+    "offboardingTitle": "Revoke all access",
+    "offboardingDescription": "Offboarding removes every permission the employee holds on Google Workspace, GitHub, Jira and ERP.",
+    "toDepartment": "New department",
+    "toDepartmentPlaceholder": "Select a department",
+    "toTitle": "New title",
+    "toTitlePlaceholder": "Select a title",
+    "toTitleNeedsDepartment": "Select a department first",
+    "keepOldAccess": "Keep the old role's access for 30 days for handover",
+    "keepOldAccessHint": "The Rule Engine checks SoD on the combined permission set.",
+    "reason": "Reason or note",
+    "reasonPlaceholder": "For example: moves to the Platform team on 02/01, needs to hand over the FIN project",
+    "createFailed": "Could not create the request",
+    "submit": "Create request",
+    "errors": {
+      "employeeRequired": "Select an employee",
+      "reasonTooLong": "At most {max} characters",
+      "roleRequired": "Select the new department and title"
+    }
+  },
+  "requestDetail": {
+    "backToList": "All requests",
+    "actionFailed": "The action could not be completed",
+    "employee": "Employee",
+    "currentRole": "Current role",
+    "newRole": "New role",
+    "keepOldAccess": "Keeps old access for 30 days for handover",
+    "createdBy": "Created by",
+    "reason": "Reason",
+    "progress": "Request progress",
+    "diffTitle": "Access before and after",
+    "diffDescription": "Dry-run at {at}. Nothing has changed on the real systems yet.",
+    "dryRunEmptyTitle": "No Dry-run result yet",
+    "dryRunEmptyDescription": "Run Dry-run to see access changes, blast radius and SoD conflicts. Dry-run changes nothing on the real systems."
+  },
+  "actionBar": {
+    "noSession": "Pick a role before taking actions.",
+    "pickRole": "Pick a demo role",
+    "dryRun": "Run Dry-run",
+    "submit": "Submit for approval",
+    "rerunDryRun": "Run Dry-run again",
+    "approve": "Approve and execute",
+    "approveConfirmTitle": "Execute these access changes?",
+    "approveConfirmDescription": "Access will be granted and revoked on Google Workspace, GitHub, Jira and ERP. A snapshot is saved so it can be rolled back.",
+    "reject": "Reject",
+    "awaitingAdmin": "Waiting for IT_ADMIN approval.",
+    "blockedBySod": "Cannot execute while CRITICAL SoD conflicts remain.",
+    "executedAdminOnly": "Executed. Only IT_ADMIN can roll back.",
+    "rollback": "Roll back",
+    "rollbackConfirmTitle": "Roll back this request?",
+    "rollbackConfirmDescription": "All of the employee's access returns to the snapshot taken before execution."
+  },
+  "alerts": {
+    "title": "Ghost accounts and access drift",
+    "description": "The Rule Engine compares HR data with actual access on Google Workspace, GitHub, Jira and ERP.",
+    "remediateFailed": "Could not create the revoke request",
+    "emptyTitle": "No alerts",
+    "emptyDescription": "Actual access matches HR data and each role's baseline.",
+    "unavailableTitle": "No scan data yet",
+    "unavailableDescription": "Ghost account and access drift scanning is not enabled on the API. Alerts appear here once a scan has results.",
+    "viewRequests": "View access requests",
+    "summary": {
+      "openGhost": "Open ghost accounts",
+      "openDrift": "Open access drift",
+      "critical": "CRITICAL"
+    },
+    "kind": {
+      "GHOST_ACCOUNT": "Ghost account",
+      "EXCESS_ACCESS": "Access drift"
+    },
+    "itemTitle": "{kind}: {name}",
+    "employeeActive": "{role}.",
+    "employeeTerminated": "{role}, has left the company.",
+    "detectedAt": "Detected at {at}.",
+    "resolved": "Resolved",
+    "viewRequest": "View {id}",
+    "remediate": "Create revoke request"
+  },
+  "auditLogs": {
+    "title": "Audit log",
+    "description": "Append-only. Each entry holds the hash of the previous one, so editing a row breaks the chain.",
+    "readOnly": "Read-only",
+    "emptyTitle": "No entries yet",
+    "emptyDescription": "Every dry-run, approval, execution and rollback is recorded here.",
+    "previousHash": "Previous entry hash: {hash}…",
+    "columns": {
+      "at": "Time",
+      "actor": "Actor",
+      "action": "Action",
+      "request": "Request",
+      "detail": "Detail",
+      "hash": "Hash"
+    }
+  },
+  "aiExplanation": {
+    "title": "AI explanation",
+    "description": "AI only explains risk against policy. The Rule Engine and IT_ADMIN decide whether to block or allow.",
+    "recommendations": "Recommendations",
+    "none": "No risk to explain."
+  },
+  "blastRadius": {
+    "title": "Blast radius ({count})",
+    "description": "Resources affected when access is revoked.",
+    "empty": "No resources are affected."
+  },
+  "diff": {
+    "change": "Change",
+    "resource": "Resource",
+    "permission": "Permission",
+    "before": "Before",
+    "after": "After",
+    "present": "yes",
+    "absent": "no",
+    "noPermissions": "No access, no change"
+  },
+  "sod": {
+    "noneTitle": "No SoD conflicts",
+    "noneDescription": "The Rule Engine checked the permission set after execution.",
+    "blockedTitle": "Execution blocked: {count} SoD conflicts",
+    "reviewTitle": "Needs review: {count} SoD conflicts",
+    "description": "The Rule Engine found permission pairs that must not be held by the same person.",
+    "conflictsWith": "conflicts with"
+  },
+  "assistant": {
+    "title": "Access assistant",
+    "description": "Describe the request in your own words. The agent looks up HR data, checks the rules and creates a draft. People still submit and execute it.",
+    "message": "Your request",
+    "messagePlaceholder": "Example: Move Lê Minh Châu to Finance Manager and keep the old access for 30 days to hand over",
+    "messageHint": "Give the employee's name, what should happen and the new role, if any.",
+    "messageLength": "Enter {min} to {max} characters",
+    "submit": "Send to agent",
+    "running": "The agent is looking up data and checking the rules…",
+    "runFailed": "The agent could not run",
+    "historyTitle": "Recent runs",
+    "disabledTitle": "The agent is off",
+    "disabledDescription": "An IT Admin turned the agent off. You can still create requests with the form.",
+    "useForm": "Create a request with the form"
+  },
+  "agentRun": {
+    "outcome": {
+      "DRAFT_CREATED": "Draft created",
+      "PROPOSED": "Proposal",
+      "NEEDS_CLARIFICATION": "Needs details",
+      "BLOCKED": "Blocked by rules"
+    },
+    "engine": {
+      "LLM": "LLM",
+      "RULE_BASED": "Rule-based"
+    },
+    "fallback": "The LLM did not finish, so this run used the rule-based parser.",
+    "summary": "{type}: {name}",
+    "duration": "{seconds} s",
+    "avoidedTitle": "Old access is no longer kept",
+    "avoidedDescription": "Holding the old and new access together breaks {rules}. This proposal revokes the old access when the new access is granted. A second dry-run no longer shows those conflicts.",
+    "blockedDescription": "The agent created no draft because the Rule Engine found a CRITICAL conflict.",
+    "clarificationTitle": "The agent needs more details",
+    "clarification": {
+      "REQUEST_TYPE_UNCLEAR": "It is unclear whether this is a new hire, a role change or a departure.",
+      "EMPLOYEE_NOT_FOUND": "This person is not in the HR data. Check the full name.",
+      "EMPLOYEE_AMBIGUOUS": "Several people match this name. Give the full name.",
+      "EMPLOYEE_TERMINATED": "This person has left the company, so their role cannot change.",
+      "ROLE_UNCLEAR": "The new role is unclear. Pick one of the roles below."
+    },
+    "employee": "Employee",
+    "currentRole": "Role in HR",
+    "newRole": "New role",
+    "reason": "Reason",
+    "rationale": "Agent's reasoning",
+    "openDraft": "Open draft {id}",
+    "createDraft": "Create draft from proposal",
+    "createDraftFailed": "Could not create the draft",
+    "stepsTitle": "What the agent did ({count})",
+    "noSteps": "The agent called no tools.",
+    "stepFailed": "Failed",
+    "stepDuration": "{ms} ms",
+    "arguments": "Arguments",
+    "output": "Result",
+    "viewDetail": "View {id}",
+    "emptyTitle": "No runs yet",
+    "emptyDescription": "Each time the agent handles a request, its steps and result are kept here.",
+    "columns": {
+      "id": "ID",
+      "message": "Request",
+      "outcome": "Outcome",
+      "engine": "Engine",
+      "createdBy": "Sent by",
+      "createdAt": "Time"
+    }
+  },
+  "agentTool": {
+    "find_employee": {
+      "name": "Find employee",
+      "description": "Looks people up by name in HR data. Never returns emails."
+    },
+    "list_job_roles": {
+      "name": "List job roles",
+      "description": "Reads the roles that have a baseline."
+    },
+    "simulate_change": {
+      "name": "Trial dry-run",
+      "description": "Computes access changes, blast radius and SoD without writing anything."
+    },
+    "get_employee_access": {
+      "name": "Current access",
+      "description": "Reads the access and assets an employee holds."
+    },
+    "get_role_baseline": {
+      "name": "Role baseline",
+      "description": "Reads the standard access of a role."
+    },
+    "read_policy": {
+      "name": "Read policy",
+      "description": "Reads the SoD, role access and offboarding documents."
+    }
+  },
+  "agentAdmin": {
+    "title": "Agent management",
+    "description": "Turn the agent on or off, limit its tools and view its run history. Every change goes to the audit log.",
+    "tabs": {
+      "configuration": "Configuration",
+      "runs": "Run history"
+    },
+    "readOnlyTitle": "You have view-only access",
+    "readOnlyDescription": "Only an IT Admin can change the agent's configuration.",
+    "engineTitle": "No LLM key",
+    "engineDescription": "The API has no OPENAI_API_KEY, so the agent uses the rule-based parser. The model and tool call limit only apply once a key is set.",
+    "isEnabled": "Agent on",
+    "isEnabledHint": "When off, everyone creates requests with the form.",
+    "canCreateDrafts": "Allow creating drafts",
+    "canCreateDraftsHint": "When off, the agent only proposes and the sender creates the draft.",
+    "model": "Model",
+    "modelPlaceholder": "Select a model",
+    "modelHint": "The list comes from AGENT_ALLOWED_MODELS on the API.",
+    "maxToolCalls": "Maximum tool calls",
+    "maxToolCallsPlaceholder": "Example: 10",
+    "maxToolCallsHint": "From {min} to {max}. Past the limit, the agent switches to the rule-based parser.",
+    "maxToolCallsInvalid": "Enter a whole number from {min} to {max}",
+    "toolsTitle": "Agent tools",
+    "toolsDescription": "All of them only read. Required tools cannot be turned off.",
+    "required": "Required",
+    "humanOnlyTitle": "Only people can do this",
+    "humanOnlyDescription": "The agent has no tool for these actions, and no setting can add one.",
+    "humanOnly": {
+      "SUBMIT_FOR_APPROVAL": "Submit for approval",
+      "EXECUTE": "Approve and execute",
+      "REJECT": "Reject",
+      "ROLLBACK": "Rollback"
+    },
+    "save": "Save configuration",
+    "saved": "Configuration saved",
+    "saveFailed": "Could not save the configuration",
+    "updatedBy": "Updated by {name} at {at}.",
+    "neverUpdated": "Using the default configuration."
+  },
+  "accessPolicy": {
+    "title": "Access rules",
+    "description": "The Rule Engine and the agent both follow these rules. An IT Admin drafts a change, and it applies once another person approves it.",
+    "tabs": {
+      "rules": "Rules",
+      "history": "History"
+    },
+    "activeTitle": "Version {number} is in force",
+    "activeApproved": "Approved by {name} at {at}.",
+    "activeOriginal": "The system's original rules. No change has been approved yet.",
+    "readOnlyTitle": "You have view-only access",
+    "readOnlyDescription": "The list below shows the rules in force. Only an IT Admin can draft changes.",
+    "showingDraft": "The list below shows draft {number}, which is not in force yet.",
+    "showingPending": "The list below shows version {number}, which is waiting for approval. Withdraw it to keep editing.",
+    "actionFailed": "The action failed",
+    "saveFailed": "Could not save to the draft",
+    "saveToDraft": "Save to draft",
+    "done": {
+      "restore": "Draft {number} created from an old version",
+      "submit": "Version {number} sent for approval",
+      "withdraw": "Version {number} is a draft again",
+      "discard": "Draft {number} discarded",
+      "approve": "Version {number} is now in force",
+      "reject": "Version {number} rejected"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "PENDING_APPROVAL": "Waiting for approval",
+      "ACTIVE": "In force",
+      "SUPERSEDED": "Replaced",
+      "REJECTED": "Rejected",
+      "DISCARDED": "Discarded"
+    },
+    "sodTitle": "Segregation of duties (SoD) rules",
+    "sodDescription": "Permission pairs that one person must not hold together.",
+    "addSodRule": "Add SoD rule",
+    "baselinesTitle": "Standard access by role",
+    "baselinesDescription": "Access granted when someone takes on a role.",
+    "addRole": "Add role",
+    "highRiskTitle": "Sensitive access",
+    "highRiskDescription": "Alerts get a higher severity when someone holds these outside their role's standard access or after leaving.",
+    "addHighRisk": "Add sensitive access",
+    "disabled": "Off",
+    "itemState": {
+      "NEW": "New in draft",
+      "EDITED": "Edited in draft"
+    },
+    "edit": "Edit",
+    "disable": "Turn off",
+    "enable": "Turn on",
+    "remove": "Remove",
+    "risk": "Risk",
+    "remediation": "What to do",
+    "conflictsWith": "must not go with",
+    "permission": "{system} / {resource}: {permission}",
+    "anyPermission": "any permission",
+    "exceptPermissions": "any permission except {permissions}",
+    "anyResource": "any resource",
+    "permissionCount": "{count, plural, one {# permission} other {# permissions}}",
+    "aliasList": "Also called: {aliases}",
+    "changes": {
+      "none": "No changes from the previous rules.",
+      "before": "Before:",
+      "after": "After:",
+      "kind": {
+        "ADDED": {
+          "SOD_RULE": "Add SoD rule:",
+          "ROLE_BASELINE": "Add role:",
+          "HIGH_RISK": "Add sensitive access:"
+        },
+        "UPDATED": {
+          "SOD_RULE": "Edit SoD rule:",
+          "ROLE_BASELINE": "Edit role:",
+          "HIGH_RISK": "Edit sensitive access:"
+        },
+        "ENABLED": {
+          "SOD_RULE": "Turn on SoD rule:",
+          "ROLE_BASELINE": "Turn on role:",
+          "HIGH_RISK": "Turn on sensitive access:"
+        },
+        "DISABLED": {
+          "SOD_RULE": "Turn off SoD rule:",
+          "ROLE_BASELINE": "Turn off role:",
+          "HIGH_RISK": "Turn off sensitive access:"
+        },
+        "REMOVED": {
+          "SOD_RULE": "Remove SoD rule:",
+          "ROLE_BASELINE": "Remove role:",
+          "HIGH_RISK": "Remove sensitive access:"
+        }
+      },
+      "field": {
+        "severity": "Severity",
+        "title": "Rule name",
+        "first": "First permission",
+        "second": "Second permission",
+        "risk": "Risk",
+        "remediation": "What to do",
+        "permissions": "Permissions",
+        "aliases": "Other names"
+      }
+    },
+    "impact": {
+      "none": "No employee is affected.",
+      "newViolators": "{count, plural, one {# employee} other {# employees}} would break SoD rules",
+      "baselineConflicts": "Roles whose own access breaks a rule",
+      "newViolations": "New violations",
+      "newFindings": "New alerts",
+      "changedFindings": "Alerts with new text or severity",
+      "resolvedViolations": "No longer a violation",
+      "resolvedFindings": "Alerts that go away"
+    },
+    "open": {
+      "draftTitle": "Draft {number}",
+      "pendingTitle": "Version {number}",
+      "draftedBy": "Last edited by {name} at {at}. Not in force.",
+      "submittedBy": "Sent for approval by {name} at {at}. Not in force.",
+      "restoredFrom": "Restored from version {number}.",
+      "reason": "Reason: {note}",
+      "changesTitle": "Changes ({count})",
+      "impactTitle": "Impact if approved",
+      "submit": "Send for approval",
+      "discard": "Discard draft",
+      "discardConfirmTitle": "Discard draft {number}?",
+      "discardConfirmDescription": "None of its changes will apply. The draft stays in the history.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "withdraw": "Withdraw",
+      "draftHint": "An IT Admin is still drafting this change.",
+      "secondPersonHint": "Whoever drafted a change cannot approve it. An HR Manager or another IT Admin has to."
+    },
+    "noteDialog": {
+      "submit": {
+        "title": "Send version {number} for approval",
+        "description": "Another person will review the changes and their impact, then decide.",
+        "noteLabel": "Reason for the change",
+        "notePlaceholder": "Example: audit asked us to split creating and approving purchase orders",
+        "confirm": "Send for approval",
+        "failed": "Could not send for approval"
+      },
+      "approve": {
+        "title": "Approve version {number}",
+        "description": "The new rules apply right away to the Rule Engine, the agent and alerts.",
+        "noteLabel": "Note (optional)",
+        "notePlaceholder": "Example: agreed with internal audit",
+        "confirm": "Approve and apply",
+        "failed": "Could not approve"
+      },
+      "reject": {
+        "title": "Reject version {number}",
+        "description": "The rules in force stay as they are. An IT Admin can restore this version to keep editing it.",
+        "noteLabel": "Reason for rejecting",
+        "notePlaceholder": "Example: CRITICAL would block the whole Finance team",
+        "confirm": "Reject",
+        "failed": "Could not reject"
+      }
+    },
+    "history": {
+      "columns": {
+        "number": "Version",
+        "status": "Status",
+        "note": "Reason for the change",
+        "createdBy": "Drafted by",
+        "reviewedBy": "Reviewed by",
+        "updatedAt": "Updated"
+      },
+      "versionName": "Version {number}",
+      "original": "Original rules",
+      "reviewNote": "Reviewer's note",
+      "detailDescription": "The full text of this version.",
+      "changesTitle": "Changes",
+      "restore": "Restore this version",
+      "emptyTitle": "No versions yet",
+      "emptyDescription": "Versions of the access rules will appear here."
+    },
+    "form": {
+      "requiredText": "This cannot be empty",
+      "tooLong": "Up to {max} characters",
+      "sameSides": "The two sides must be different permissions",
+      "permissionsRequired": "Add at least one permission",
+      "duplicatePermission": "A permission is listed twice",
+      "duplicateRole": "This role is already in the rules",
+      "duplicateHighRisk": "This access is already in the list",
+      "highRiskTooWide": "Enter a resource or a permission",
+      "addSodTitle": "Add rule {id}",
+      "editSodTitle": "Edit rule {id}",
+      "sodDescription": "One person holding both permissions below breaks the rule.",
+      "ruleTitle": "Rule name",
+      "ruleTitlePlaceholder": "Example: create and approve purchase orders",
+      "severity": "Severity",
+      "severityPlaceholder": "Select a severity",
+      "severityHint": "CRITICAL blocks the request. Other levels only warn the approver.",
+      "first": "First permission",
+      "second": "Second permission",
+      "system": "System",
+      "systemPlaceholder": "Select a system",
+      "resources": "Resources",
+      "resourcesPlaceholder": "Example: AP, GL",
+      "resource": "Resource",
+      "resourcePlaceholder": "Example: AP",
+      "permission": "Permission",
+      "permissionPlaceholder": "Example: Create Invoice",
+      "anyPermissionHint": "Leave empty for any permission.",
+      "anyResourceHint": "Leave empty for any resource.",
+      "excluded": "Except these permissions",
+      "excludedPlaceholder": "Example: View Reports",
+      "unknownPermission": "No role has this permission yet. Check the spelling if that is not intended.",
+      "risk": "Risk",
+      "riskPlaceholder": "Example: one person creates and approves a fake order",
+      "remediation": "What to do",
+      "remediationPlaceholder": "Example: move approval to the department head",
+      "addRoleTitle": "Add role",
+      "editRoleTitle": "Edit role {role}",
+      "roleDescription": "Standard access is used to build requests and to find excess access.",
+      "department": "Department",
+      "departmentPlaceholder": "Example: Finance",
+      "jobTitle": "Job title",
+      "jobTitlePlaceholder": "Example: Accountant",
+      "aliases": "Other names",
+      "aliasesPlaceholder": "Example: bookkeeper, accounts clerk",
+      "aliasesHint": "Separate with commas. The assistant uses them to understand written requests.",
+      "permissions": "Permissions",
+      "permissionsHint": "Adding a permission here does not grant it to people already in the role. Create a request for that.",
+      "addPermission": "Add permission",
+      "removePermission": "Remove permission {position}",
+      "addHighRiskTitle": "Add sensitive access",
+      "highRiskDescription": "Alerts about this access will get a higher severity."
+    }
+  }
+}

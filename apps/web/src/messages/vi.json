@@ -1,0 +1,584 @@
+{
+  "metadata": {
+    "title": "ITOPS-19 Access Provisioning",
+    "description": "AI Agent Onboarding/Offboarding: Dry-run, Blast Radius, SoD & Drift detection"
+  },
+  "common": {
+    "cancel": "Hủy",
+    "loading": "Đang tải",
+    "loadingEllipsis": "Đang tải…",
+    "loadError": "Không tải được dữ liệu"
+  },
+  "localeSwitcher": {
+    "label": "Ngôn ngữ",
+    "locales": {
+      "vi": "Tiếng Việt",
+      "en": "English"
+    }
+  },
+  "requestType": {
+    "ONBOARDING": "Onboarding",
+    "INTERNAL_TRANSFER": "Internal Transfer",
+    "OFFBOARDING": "Offboarding"
+  },
+  "changeAction": {
+    "ADD": "Thêm",
+    "KEEP": "Giữ",
+    "REVOKE": "Thu hồi"
+  },
+  "nav": {
+    "brandTitle": "ITOPS-19",
+    "brandSubtitle": "Access provisioning",
+    "requests": "Yêu cầu cấp quyền",
+    "assistant": "Trợ lý cấp quyền",
+    "alerts": "Ghost & Drift",
+    "auditLogs": "Audit log",
+    "agent": "Quản lý agent",
+    "mockMode": "Mock mode: dữ liệu giả trong trình duyệt.",
+    "noRole": "Chưa chọn vai trò",
+    "switchRole": "Đổi vai trò",
+    "policy": "Bộ luật"
+  },
+  "pagination": {
+    "label": "Phân trang",
+    "range": "Dòng {first} đến {last} trong {total}",
+    "pageSize": "Số dòng mỗi trang",
+    "page": "Trang {current} / {total}",
+    "first": "Trang đầu",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "last": "Trang cuối"
+  },
+  "login": {
+    "title": "ITOPS-19 Access Provisioning",
+    "subtitle": "Chọn vai trò demo để đăng nhập.",
+    "signInAs": "Vào với {title}",
+    "failed": "Đăng nhập thất bại",
+    "roles": {
+      "HR_MANAGER": {
+        "title": "HR Manager",
+        "capabilities": {
+          "primary": "Tạo yêu cầu Onboarding, Transfer, Offboarding",
+          "secondary": "Chạy Dry-run và gửi duyệt"
+        }
+      },
+      "IT_ADMIN": {
+        "title": "IT Admin",
+        "capabilities": {
+          "primary": "Duyệt và thực thi, hoặc từ chối yêu cầu",
+          "secondary": "Rollback, xử lý Ghost & Drift"
+        }
+      }
+    }
+  },
+  "requests": {
+    "title": "Yêu cầu cấp và thu hồi quyền",
+    "description": "Mọi yêu cầu phải qua Dry-run và được IT_ADMIN duyệt trước khi thực thi.",
+    "create": "Tạo yêu cầu",
+    "emptyTitle": "Chưa có yêu cầu nào",
+    "emptyDescription": "Tạo yêu cầu Onboarding, Internal Transfer hoặc Offboarding để bắt đầu.",
+    "columns": {
+      "id": "Mã",
+      "type": "Loại",
+      "employee": "Nhân sự",
+      "roleChange": "Vai trò cũ và mới",
+      "roleChangeArrow": "chuyển sang",
+      "status": "Trạng thái",
+      "createdAt": "Tạo lúc"
+    }
+  },
+  "requestForm": {
+    "title": "Tạo yêu cầu",
+    "description": "Yêu cầu được lưu ở trạng thái DRAFT. Chưa có thay đổi nào trên hệ thống thật cho tới khi IT_ADMIN duyệt.",
+    "lookupError": "Không tải được danh sách nhân sự và vai trò",
+    "type": "Loại yêu cầu",
+    "employee": "Nhân sự",
+    "employeePlaceholder": "Chọn nhân sự",
+    "employeeOption": "{name} ({email})",
+    "terminatedEmployeeOption": "{name} ({email}, đã nghỉ)",
+    "currentRole": "Phòng ban và chức danh hiện tại",
+    "currentRoleNewHire": "Nhân sự mới, chưa có vai trò",
+    "currentRoleAuto": "Tự điền sau khi chọn nhân sự",
+    "offboardingTitle": "Thu hồi toàn bộ quyền",
+    "offboardingDescription": "Offboarding gỡ mọi quyền của nhân sự trên Google Workspace, GitHub, Jira và ERP.",
+    "toDepartment": "Phòng ban mới",
+    "toDepartmentPlaceholder": "Chọn phòng ban",
+    "toTitle": "Chức danh mới",
+    "toTitlePlaceholder": "Chọn chức danh",
+    "toTitleNeedsDepartment": "Chọn phòng ban trước",
+    "keepOldAccess": "Giữ quyền vai trò cũ 30 ngày để bàn giao",
+    "keepOldAccessHint": "Rule Engine sẽ kiểm tra SoD trên tập quyền cộng dồn.",
+    "reason": "Lý do hoặc ghi chú",
+    "reasonPlaceholder": "Ví dụ: chuyển sang nhóm Platform từ 02/01, cần bàn giao dự án FIN",
+    "createFailed": "Không tạo được yêu cầu",
+    "submit": "Tạo yêu cầu",
+    "errors": {
+      "employeeRequired": "Chọn nhân sự",
+      "reasonTooLong": "Tối đa {max} ký tự",
+      "roleRequired": "Chọn phòng ban và chức danh mới"
+    }
+  },
+  "requestDetail": {
+    "backToList": "Danh sách yêu cầu",
+    "actionFailed": "Thao tác không thực hiện được",
+    "employee": "Nhân sự",
+    "currentRole": "Vai trò hiện tại",
+    "newRole": "Vai trò mới",
+    "keepOldAccess": "Giữ quyền cũ 30 ngày để bàn giao",
+    "createdBy": "Tạo bởi",
+    "reason": "Lý do",
+    "progress": "Tiến trình yêu cầu",
+    "diffTitle": "Thay đổi quyền trước và sau",
+    "diffDescription": "Dry-run lúc {at}. Chưa có gì thay đổi trên hệ thống thật.",
+    "dryRunEmptyTitle": "Chưa có kết quả Dry-run",
+    "dryRunEmptyDescription": "Chạy Dry-run để xem thay đổi quyền, blast radius và xung đột SoD. Dry-run không thay đổi gì trên hệ thống thật."
+  },
+  "actionBar": {
+    "noSession": "Chưa chọn vai trò nên chưa thao tác được.",
+    "pickRole": "Chọn vai trò demo",
+    "dryRun": "Chạy Dry-run",
+    "submit": "Gửi duyệt",
+    "rerunDryRun": "Chạy lại Dry-run",
+    "approve": "Duyệt và thực thi",
+    "approveConfirmTitle": "Thực thi các thay đổi quyền?",
+    "approveConfirmDescription": "Quyền sẽ được cấp và thu hồi trên Google Workspace, GitHub, Jira và ERP. Hệ thống lưu snapshot để có thể rollback.",
+    "reject": "Từ chối",
+    "awaitingAdmin": "Đang chờ IT_ADMIN duyệt.",
+    "blockedBySod": "Không thể thực thi khi còn xung đột SoD mức CRITICAL.",
+    "executedAdminOnly": "Đã thực thi. Chỉ IT_ADMIN được rollback.",
+    "rollback": "Rollback",
+    "rollbackConfirmTitle": "Rollback yêu cầu này?",
+    "rollbackConfirmDescription": "Toàn bộ quyền của nhân sự sẽ trở về snapshot trước khi thực thi."
+  },
+  "alerts": {
+    "title": "Ghost account và access drift",
+    "description": "Rule Engine so sánh dữ liệu HR với quyền thực tế trên Google Workspace, GitHub, Jira, ERP.",
+    "remediateFailed": "Không tạo được yêu cầu thu hồi",
+    "emptyTitle": "Không có cảnh báo",
+    "emptyDescription": "Quyền thực tế đang khớp với dữ liệu HR và baseline của từng vai trò.",
+    "unavailableTitle": "Chưa có dữ liệu quét",
+    "unavailableDescription": "Tính năng quét ghost account và access drift chưa được bật trên API. Khi có kết quả quét, cảnh báo sẽ hiện ở đây.",
+    "viewRequests": "Xem yêu cầu cấp quyền",
+    "summary": {
+      "openGhost": "Ghost account đang mở",
+      "openDrift": "Access drift đang mở",
+      "critical": "Mức CRITICAL"
+    },
+    "kind": {
+      "GHOST_ACCOUNT": "Ghost account",
+      "EXCESS_ACCESS": "Access drift"
+    },
+    "itemTitle": "{kind}: {name}",
+    "employeeActive": "{role}.",
+    "employeeTerminated": "{role}, đã nghỉ việc.",
+    "detectedAt": "Phát hiện lúc {at}.",
+    "resolved": "Đã xử lý",
+    "viewRequest": "Xem {id}",
+    "remediate": "Tạo yêu cầu thu hồi"
+  },
+  "auditLogs": {
+    "title": "Audit log",
+    "description": "Chỉ ghi thêm. Mỗi bản ghi chứa hash của bản ghi trước, sửa một dòng sẽ làm gãy chuỗi.",
+    "readOnly": "Chỉ đọc",
+    "emptyTitle": "Chưa có bản ghi",
+    "emptyDescription": "Mỗi thao tác dry-run, duyệt, thực thi hay rollback sẽ được ghi lại ở đây.",
+    "previousHash": "Hash bản ghi trước: {hash}…",
+    "columns": {
+      "at": "Thời điểm",
+      "actor": "Người thực hiện",
+      "action": "Hành động",
+      "request": "Yêu cầu",
+      "detail": "Chi tiết",
+      "hash": "Hash"
+    }
+  },
+  "aiExplanation": {
+    "title": "Giải thích của AI",
+    "description": "AI chỉ diễn giải rủi ro theo policy. Chặn hay cho phép do Rule Engine và IT_ADMIN quyết định.",
+    "recommendations": "Khuyến nghị",
+    "none": "Không có rủi ro cần giải thích."
+  },
+  "blastRadius": {
+    "title": "Blast radius ({count})",
+    "description": "Tài nguyên bị ảnh hưởng khi thu hồi quyền.",
+    "empty": "Không có tài nguyên nào bị ảnh hưởng."
+  },
+  "diff": {
+    "change": "Thay đổi",
+    "resource": "Tài nguyên",
+    "permission": "Quyền",
+    "before": "Trước",
+    "after": "Sau",
+    "present": "có",
+    "absent": "không",
+    "noPermissions": "Không có quyền, không thay đổi"
+  },
+  "sod": {
+    "noneTitle": "Không có xung đột SoD",
+    "noneDescription": "Rule Engine đã kiểm tra tập quyền sau thực thi.",
+    "blockedTitle": "Thực thi bị chặn: {count} xung đột SoD",
+    "reviewTitle": "Cần xem xét: {count} xung đột SoD",
+    "description": "Rule Engine phát hiện các cặp quyền không được cùng tồn tại trên một nhân sự.",
+    "conflictsWith": "xung đột với"
+  },
+  "assistant": {
+    "title": "Trợ lý cấp quyền",
+    "description": "Mô tả yêu cầu bằng lời. Agent tra dữ liệu HR, đối chiếu luật và tạo bản nháp. Gửi duyệt và thực thi vẫn do người làm.",
+    "message": "Yêu cầu của bạn",
+    "messagePlaceholder": "Ví dụ: Chuyển Lê Minh Châu lên Finance Manager, giữ quyền cũ 30 ngày để bàn giao",
+    "messageHint": "Nêu tên nhân sự, việc cần làm và vai trò mới (nếu có).",
+    "messageLength": "Nhập từ {min} đến {max} ký tự",
+    "submit": "Gửi cho agent",
+    "running": "Agent đang tra dữ liệu và đối chiếu luật…",
+    "runFailed": "Agent không chạy được",
+    "historyTitle": "Các lần chạy gần đây",
+    "disabledTitle": "Agent đang tắt",
+    "disabledDescription": "IT Admin đã tắt agent. Bạn vẫn tạo yêu cầu bằng form như bình thường.",
+    "useForm": "Tạo yêu cầu bằng form"
+  },
+  "agentRun": {
+    "outcome": {
+      "DRAFT_CREATED": "Đã tạo nháp",
+      "PROPOSED": "Đề xuất",
+      "NEEDS_CLARIFICATION": "Cần bổ sung",
+      "BLOCKED": "Bị luật chặn"
+    },
+    "engine": {
+      "LLM": "LLM",
+      "RULE_BASED": "Theo quy tắc"
+    },
+    "fallback": "LLM không hoàn tất nên lần chạy này dùng bộ phân tích theo quy tắc.",
+    "summary": "{type}: {name}",
+    "duration": "{seconds} giây",
+    "avoidedTitle": "Đã bỏ phần giữ quyền cũ",
+    "avoidedDescription": "Giữ quyền cũ cùng quyền mới vi phạm {rules}. Đề xuất này thu hồi quyền cũ cùng lúc cấp quyền mới. Dry-run chạy lại không còn các xung đột đó.",
+    "blockedDescription": "Agent không tạo nháp vì Rule Engine báo xung đột mức CRITICAL.",
+    "clarificationTitle": "Agent cần thêm thông tin",
+    "clarification": {
+      "REQUEST_TYPE_UNCLEAR": "Chưa rõ đây là cấp quyền cho người mới, chuyển vai trò hay nghỉ việc.",
+      "EMPLOYEE_NOT_FOUND": "Không tìm thấy nhân sự này trong dữ liệu HR. Kiểm tra lại họ tên.",
+      "EMPLOYEE_AMBIGUOUS": "Có nhiều người khớp tên. Ghi rõ họ tên đầy đủ.",
+      "EMPLOYEE_TERMINATED": "Nhân sự này đã nghỉ việc nên không chuyển vai trò được.",
+      "ROLE_UNCLEAR": "Chưa rõ vai trò mới. Chọn một trong các vai trò dưới đây."
+    },
+    "employee": "Nhân sự",
+    "currentRole": "Vai trò trong HR",
+    "newRole": "Vai trò mới",
+    "reason": "Lý do",
+    "rationale": "Căn cứ của agent",
+    "openDraft": "Mở nháp {id}",
+    "createDraft": "Tạo nháp từ đề xuất",
+    "createDraftFailed": "Không tạo được nháp",
+    "stepsTitle": "Các bước agent đã làm ({count})",
+    "noSteps": "Agent chưa gọi công cụ nào.",
+    "stepFailed": "Lỗi",
+    "stepDuration": "{ms} ms",
+    "arguments": "Tham số",
+    "output": "Kết quả",
+    "viewDetail": "Xem {id}",
+    "emptyTitle": "Chưa có lần chạy nào",
+    "emptyDescription": "Mỗi lần agent xử lý một yêu cầu, các bước và kết quả sẽ được lưu ở đây.",
+    "columns": {
+      "id": "Mã",
+      "message": "Yêu cầu",
+      "outcome": "Kết quả",
+      "engine": "Cách chạy",
+      "createdBy": "Người gửi",
+      "createdAt": "Thời điểm"
+    }
+  },
+  "agentTool": {
+    "find_employee": {
+      "name": "Tìm nhân sự",
+      "description": "Tra người theo tên trong dữ liệu HR. Không trả về email."
+    },
+    "list_job_roles": {
+      "name": "Danh sách vai trò",
+      "description": "Đọc các vai trò có trong baseline."
+    },
+    "simulate_change": {
+      "name": "Chạy thử dry-run",
+      "description": "Tính thay đổi quyền, blast radius và SoD mà không ghi gì."
+    },
+    "get_employee_access": {
+      "name": "Quyền hiện có",
+      "description": "Đọc quyền và tài sản một nhân sự đang giữ."
+    },
+    "get_role_baseline": {
+      "name": "Baseline của vai trò",
+      "description": "Đọc bộ quyền chuẩn của một vai trò."
+    },
+    "read_policy": {
+      "name": "Đọc chính sách",
+      "description": "Đọc tài liệu SoD, phân quyền và offboarding."
+    }
+  },
+  "agentAdmin": {
+    "title": "Quản lý agent",
+    "description": "Bật tắt agent, giới hạn công cụ và xem lịch sử chạy. Mọi thay đổi được ghi vào audit log.",
+    "tabs": {
+      "configuration": "Cấu hình",
+      "runs": "Lịch sử chạy"
+    },
+    "readOnlyTitle": "Bạn đang ở chế độ chỉ xem",
+    "readOnlyDescription": "Chỉ IT Admin đổi được cấu hình agent.",
+    "engineTitle": "Chưa có khóa LLM",
+    "engineDescription": "API chưa có OPENAI_API_KEY nên agent chạy bằng bộ phân tích theo quy tắc. Model và số lần gọi công cụ chỉ có tác dụng khi có khóa.",
+    "isEnabled": "Bật agent",
+    "isEnabledHint": "Khi tắt, mọi người tạo yêu cầu bằng form.",
+    "canCreateDrafts": "Cho phép tạo nháp",
+    "canCreateDraftsHint": "Khi tắt, agent chỉ đề xuất, người gửi tự bấm tạo nháp.",
+    "model": "Model",
+    "modelPlaceholder": "Chọn model",
+    "modelHint": "Danh sách lấy từ AGENT_ALLOWED_MODELS trên API.",
+    "maxToolCalls": "Số lần gọi công cụ tối đa",
+    "maxToolCallsPlaceholder": "Ví dụ: 10",
+    "maxToolCallsHint": "Từ {min} đến {max}. Quá giới hạn, agent chuyển sang bộ phân tích theo quy tắc.",
+    "maxToolCallsInvalid": "Nhập số nguyên từ {min} đến {max}",
+    "toolsTitle": "Công cụ của agent",
+    "toolsDescription": "Tất cả đều chỉ đọc. Công cụ bắt buộc không tắt được.",
+    "required": "Bắt buộc",
+    "humanOnlyTitle": "Việc chỉ con người làm",
+    "humanOnlyDescription": "Agent không có công cụ cho các việc này, và không cấu hình nào mở được.",
+    "humanOnly": {
+      "SUBMIT_FOR_APPROVAL": "Gửi duyệt",
+      "EXECUTE": "Duyệt và thực thi",
+      "REJECT": "Từ chối",
+      "ROLLBACK": "Rollback"
+    },
+    "save": "Lưu cấu hình",
+    "saved": "Đã lưu cấu hình",
+    "saveFailed": "Không lưu được cấu hình",
+    "updatedBy": "{name} cập nhật lúc {at}.",
+    "neverUpdated": "Đang dùng cấu hình mặc định."
+  },
+  "accessPolicy": {
+    "title": "Bộ luật",
+    "description": "Rule Engine và agent cùng dựa vào bộ luật này. IT Admin soạn thay đổi, một người khác duyệt thì mới có hiệu lực.",
+    "tabs": {
+      "rules": "Luật",
+      "history": "Lịch sử"
+    },
+    "activeTitle": "Đang áp dụng phiên bản {number}",
+    "activeApproved": "{name} duyệt lúc {at}.",
+    "activeOriginal": "Bộ luật gốc của hệ thống, chưa có thay đổi nào được duyệt.",
+    "readOnlyTitle": "Bạn đang ở chế độ chỉ xem",
+    "readOnlyDescription": "Danh sách dưới đây là luật đang áp dụng. Chỉ IT Admin soạn được thay đổi.",
+    "showingDraft": "Danh sách dưới đây là nội dung bản nháp {number}, chưa có hiệu lực.",
+    "showingPending": "Danh sách dưới đây là nội dung phiên bản {number} đang chờ duyệt. Rút lại để sửa tiếp.",
+    "actionFailed": "Không thực hiện được",
+    "saveFailed": "Không lưu được vào bản nháp",
+    "saveToDraft": "Lưu vào bản nháp",
+    "done": {
+      "restore": "Đã tạo bản nháp {number} từ phiên bản cũ",
+      "submit": "Đã gửi duyệt phiên bản {number}",
+      "withdraw": "Đã rút phiên bản {number} về bản nháp",
+      "discard": "Đã hủy bản nháp {number}",
+      "approve": "Phiên bản {number} đã có hiệu lực",
+      "reject": "Đã từ chối phiên bản {number}"
+    },
+    "status": {
+      "DRAFT": "Bản nháp",
+      "PENDING_APPROVAL": "Chờ duyệt",
+      "ACTIVE": "Đang áp dụng",
+      "SUPERSEDED": "Đã thay thế",
+      "REJECTED": "Bị từ chối",
+      "DISCARDED": "Đã hủy"
+    },
+    "sodTitle": "Luật phân tách nhiệm vụ (SoD)",
+    "sodDescription": "Các cặp quyền một người không được giữ cùng lúc.",
+    "addSodRule": "Thêm luật SoD",
+    "baselinesTitle": "Bộ quyền chuẩn theo vai trò",
+    "baselinesDescription": "Quyền được cấp khi một người nhận vai trò.",
+    "addRole": "Thêm vai trò",
+    "highRiskTitle": "Quyền nhạy cảm",
+    "highRiskDescription": "Giữ các quyền này ngoài bộ chuẩn hoặc sau khi nghỉ việc thì cảnh báo được nâng mức nghiêm trọng.",
+    "addHighRisk": "Thêm quyền nhạy cảm",
+    "disabled": "Đang tắt",
+    "itemState": {
+      "NEW": "Mới trong bản nháp",
+      "EDITED": "Đã sửa trong bản nháp"
+    },
+    "edit": "Sửa",
+    "disable": "Tắt",
+    "enable": "Bật lại",
+    "remove": "Bỏ",
+    "risk": "Rủi ro",
+    "remediation": "Cách xử lý",
+    "conflictsWith": "không đi cùng",
+    "permission": "{system} / {resource}: {permission}",
+    "anyPermission": "mọi quyền",
+    "exceptPermissions": "mọi quyền trừ {permissions}",
+    "anyResource": "mọi tài nguyên",
+    "permissionCount": "{count} quyền",
+    "aliasList": "Tên gọi khác: {aliases}",
+    "changes": {
+      "none": "Không có thay đổi so với bộ luật trước đó.",
+      "before": "Trước:",
+      "after": "Sau:",
+      "kind": {
+        "ADDED": {
+          "SOD_RULE": "Thêm luật SoD:",
+          "ROLE_BASELINE": "Thêm vai trò:",
+          "HIGH_RISK": "Thêm quyền nhạy cảm:"
+        },
+        "UPDATED": {
+          "SOD_RULE": "Sửa luật SoD:",
+          "ROLE_BASELINE": "Sửa vai trò:",
+          "HIGH_RISK": "Sửa quyền nhạy cảm:"
+        },
+        "ENABLED": {
+          "SOD_RULE": "Bật lại luật SoD:",
+          "ROLE_BASELINE": "Bật lại vai trò:",
+          "HIGH_RISK": "Bật lại quyền nhạy cảm:"
+        },
+        "DISABLED": {
+          "SOD_RULE": "Tắt luật SoD:",
+          "ROLE_BASELINE": "Tắt vai trò:",
+          "HIGH_RISK": "Tắt quyền nhạy cảm:"
+        },
+        "REMOVED": {
+          "SOD_RULE": "Bỏ luật SoD:",
+          "ROLE_BASELINE": "Bỏ vai trò:",
+          "HIGH_RISK": "Bỏ quyền nhạy cảm:"
+        }
+      },
+      "field": {
+        "severity": "Mức độ",
+        "title": "Tên luật",
+        "first": "Quyền thứ nhất",
+        "second": "Quyền thứ hai",
+        "risk": "Rủi ro",
+        "remediation": "Cách xử lý",
+        "permissions": "Quyền",
+        "aliases": "Tên gọi khác"
+      }
+    },
+    "impact": {
+      "none": "Không nhân viên nào bị ảnh hưởng.",
+      "newViolators": "Luật mới làm {count} nhân viên vi phạm SoD",
+      "baselineConflicts": "Vai trò có bộ quyền tự vi phạm luật",
+      "newViolations": "Vi phạm mới",
+      "newFindings": "Cảnh báo mới",
+      "changedFindings": "Cảnh báo đổi nội dung hoặc mức độ",
+      "resolvedViolations": "Không còn vi phạm",
+      "resolvedFindings": "Cảnh báo không còn"
+    },
+    "open": {
+      "draftTitle": "Bản nháp {number}",
+      "pendingTitle": "Phiên bản {number}",
+      "draftedBy": "{name} sửa lần cuối lúc {at}. Chưa có hiệu lực.",
+      "submittedBy": "{name} gửi duyệt lúc {at}. Chưa có hiệu lực.",
+      "restoredFrom": "Lấy lại từ phiên bản {number}.",
+      "reason": "Lý do: {note}",
+      "changesTitle": "Thay đổi ({count})",
+      "impactTitle": "Ảnh hưởng nếu được duyệt",
+      "submit": "Gửi duyệt",
+      "discard": "Hủy bản nháp",
+      "discardConfirmTitle": "Hủy bản nháp {number}?",
+      "discardConfirmDescription": "Mọi thay đổi trong bản nháp sẽ không được áp dụng. Bản này vẫn nằm trong lịch sử.",
+      "approve": "Duyệt",
+      "reject": "Từ chối",
+      "withdraw": "Rút lại",
+      "draftHint": "IT Admin đang soạn, chưa gửi duyệt.",
+      "secondPersonHint": "Người soạn không được tự duyệt. Cần HR Manager hoặc một IT Admin khác duyệt."
+    },
+    "noteDialog": {
+      "submit": {
+        "title": "Gửi duyệt phiên bản {number}",
+        "description": "Một người khác sẽ xem thay đổi, ảnh hưởng và quyết định.",
+        "noteLabel": "Lý do thay đổi",
+        "notePlaceholder": "Ví dụ: kiểm toán yêu cầu tách tạo và duyệt đơn mua hàng",
+        "confirm": "Gửi duyệt",
+        "failed": "Không gửi duyệt được"
+      },
+      "approve": {
+        "title": "Duyệt phiên bản {number}",
+        "description": "Bộ luật mới có hiệu lực ngay cho Rule Engine, agent và cảnh báo.",
+        "noteLabel": "Ghi chú (không bắt buộc)",
+        "notePlaceholder": "Ví dụ: đã trao đổi với kiểm toán nội bộ",
+        "confirm": "Duyệt và áp dụng",
+        "failed": "Không duyệt được"
+      },
+      "reject": {
+        "title": "Từ chối phiên bản {number}",
+        "description": "Bộ luật đang áp dụng giữ nguyên. IT Admin có thể lấy lại phiên bản này để sửa tiếp.",
+        "noteLabel": "Lý do từ chối",
+        "notePlaceholder": "Ví dụ: mức độ CRITICAL sẽ chặn cả phòng Finance",
+        "confirm": "Từ chối",
+        "failed": "Không từ chối được"
+      }
+    },
+    "history": {
+      "columns": {
+        "number": "Phiên bản",
+        "status": "Trạng thái",
+        "note": "Lý do thay đổi",
+        "createdBy": "Người soạn",
+        "reviewedBy": "Người duyệt",
+        "updatedAt": "Cập nhật"
+      },
+      "versionName": "Phiên bản {number}",
+      "original": "Bộ luật gốc",
+      "reviewNote": "Ghi chú của người duyệt",
+      "detailDescription": "Nội dung đầy đủ của phiên bản này.",
+      "changesTitle": "Thay đổi",
+      "restore": "Lấy lại phiên bản này",
+      "emptyTitle": "Chưa có phiên bản nào",
+      "emptyDescription": "Các phiên bản bộ luật sẽ hiện ở đây."
+    },
+    "form": {
+      "requiredText": "Không được để trống",
+      "tooLong": "Tối đa {max} ký tự",
+      "sameSides": "Hai bên phải là hai quyền khác nhau",
+      "permissionsRequired": "Cần ít nhất một quyền",
+      "duplicatePermission": "Có quyền bị lặp lại",
+      "duplicateRole": "Vai trò này đã có trong bộ luật",
+      "duplicateHighRisk": "Quyền này đã có trong danh sách",
+      "highRiskTooWide": "Nhập tài nguyên hoặc quyền",
+      "addSodTitle": "Thêm luật {id}",
+      "editSodTitle": "Sửa luật {id}",
+      "sodDescription": "Một người giữ cả hai quyền dưới đây là vi phạm luật.",
+      "ruleTitle": "Tên luật",
+      "ruleTitlePlaceholder": "Ví dụ: tạo và duyệt đơn mua hàng",
+      "severity": "Mức độ",
+      "severityPlaceholder": "Chọn mức độ",
+      "severityHint": "CRITICAL chặn thực thi yêu cầu. Các mức khác chỉ cảnh báo người duyệt.",
+      "first": "Quyền thứ nhất",
+      "second": "Quyền thứ hai",
+      "system": "Hệ thống",
+      "systemPlaceholder": "Chọn hệ thống",
+      "resources": "Tài nguyên",
+      "resourcesPlaceholder": "Ví dụ: AP, GL",
+      "resource": "Tài nguyên",
+      "resourcePlaceholder": "Ví dụ: AP",
+      "permission": "Quyền",
+      "permissionPlaceholder": "Ví dụ: Create Invoice",
+      "anyPermissionHint": "Để trống là mọi quyền.",
+      "anyResourceHint": "Để trống là mọi tài nguyên.",
+      "excluded": "Trừ các quyền",
+      "excludedPlaceholder": "Ví dụ: View Reports",
+      "unknownPermission": "Chưa vai trò nào có quyền này. Kiểm tra lại chính tả nếu bạn không cố ý.",
+      "risk": "Rủi ro",
+      "riskPlaceholder": "Ví dụ: một người tự tạo rồi tự duyệt đơn khống",
+      "remediation": "Cách xử lý",
+      "remediationPlaceholder": "Ví dụ: chuyển quyền duyệt cho trưởng phòng",
+      "addRoleTitle": "Thêm vai trò",
+      "editRoleTitle": "Sửa vai trò {role}",
+      "roleDescription": "Bộ quyền chuẩn được dùng để lập yêu cầu và phát hiện quyền thừa.",
+      "department": "Phòng ban",
+      "departmentPlaceholder": "Ví dụ: Finance",
+      "jobTitle": "Chức danh",
+      "jobTitlePlaceholder": "Ví dụ: Accountant",
+      "aliases": "Tên gọi khác",
+      "aliasesPlaceholder": "Ví dụ: kế toán, kế toán viên",
+      "aliasesHint": "Cách nhau bằng dấu phẩy. Trợ lý dùng để hiểu yêu cầu viết bằng lời.",
+      "permissions": "Quyền",
+      "permissionsHint": "Thêm quyền ở đây không tự cấp cho người đang giữ vai trò. Muốn cấp thì tạo yêu cầu.",
+      "addPermission": "Thêm quyền",
+      "removePermission": "Bỏ quyền thứ {position}",
+      "addHighRiskTitle": "Thêm quyền nhạy cảm",
+      "highRiskDescription": "Cảnh báo về quyền này sẽ được nâng mức nghiêm trọng."
+    }
+  }
+}

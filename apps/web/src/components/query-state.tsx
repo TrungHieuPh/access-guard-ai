@@ -1,4 +1,5 @@
 import { CircleAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -7,8 +8,9 @@ import { errorMessage } from "@/lib/api";
 const SKELETON_ROW_COUNT = 5;
 
 export function LoadingRows({ rows = SKELETON_ROW_COUNT }: { rows?: number }) {
+  const t = useTranslations("common");
   return (
-    <div className="flex flex-col gap-2" aria-busy="true" aria-label="Đang tải">
+    <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("loading")}>
       {Array.from({ length: rows }, (_, index) => (
         <Skeleton key={index} className="h-9 w-full" />
       ))}
@@ -16,11 +18,12 @@ export function LoadingRows({ rows = SKELETON_ROW_COUNT }: { rows?: number }) {
   );
 }
 
-export function ErrorAlert({ title = "Không tải được dữ liệu", error }: { title?: string; error: unknown }) {
+export function ErrorAlert({ title, error }: { title?: string; error: unknown }) {
+  const t = useTranslations("common");
   return (
     <Alert variant="destructive">
       <CircleAlert />
-      <AlertTitle>{title}</AlertTitle>
+      <AlertTitle>{title ?? t("loadError")}</AlertTitle>
       <AlertDescription>{errorMessage(error)}</AlertDescription>
     </Alert>
   );

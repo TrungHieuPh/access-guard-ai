@@ -1,81 +1,14 @@
 "use client";
 
-import { Check, FlaskConical, Send, Undo2, X, type LucideIcon } from "lucide-react";
+import { Check, FlaskConical, Send, Undo2, X } from "lucide-react";
 import Link from "next/link";
-import type { ComponentProps } from "react";
+import { useTranslations } from "next-intl";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ActionButton, ConfirmedActionButton } from "@/components/action-button";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import type { AccessRequest } from "@/lib/types";
 
 export type RequestAction = "dryRun" | "submit" | "approve" | "reject" | "rollback";
-
-type ButtonVariant = ComponentProps<typeof Button>["variant"];
-
-interface ActionButtonProps {
-  icon: LucideIcon;
-  label: string;
-  variant?: ButtonVariant;
-  isRunning: boolean;
-  isDisabled: boolean;
-}
-
-function ActionIcon({ icon: Icon, isRunning }: { icon: LucideIcon; isRunning: boolean }) {
-  return isRunning ? <Spinner data-icon="inline-start" /> : <Icon data-icon="inline-start" />;
-}
-
-function ActionButton({ icon, label, variant, isRunning, isDisabled, onRun }: ActionButtonProps & { onRun: () => void }) {
-  return (
-    <Button variant={variant} disabled={isDisabled} onClick={onRun}>
-      <ActionIcon icon={icon} isRunning={isRunning} />
-      {label}
-    </Button>
-  );
-}
-
-/** A state-mutating action the admin has to confirm before it runs on the real systems. */
-function ConfirmedActionButton({
-  icon,
-  label,
-  variant,
-  isRunning,
-  isDisabled,
-  confirmTitle,
-  confirmDescription,
-  onConfirm,
-}: ActionButtonProps & { confirmTitle: string; confirmDescription: string; onConfirm: () => void }) {
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant={variant} disabled={isDisabled}>
-          <ActionIcon icon={icon} isRunning={isRunning} />
-          {label}
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{confirmTitle}</AlertDialogTitle>
-          <AlertDialogDescription>{confirmDescription}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Hủy</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{label}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
 
 const Hint = ({ children }: { children: string }) => <p className="text-sm text-muted-foreground">{children}</p>;
 
@@ -88,12 +21,13 @@ interface ActionBarProps {
 }
 
 export function ActionBar({ request, isAdmin, hasSession, pendingAction, onAction }: ActionBarProps) {
+  const t = useTranslations("actionBar");
   if (!hasSession) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <Hint>Chưa chọn vai trò nên chưa thao tác được.</Hint>
+        <Hint>{t("noSession")}</Hint>
         <Button variant="outline" size="sm" asChild>
-          <Link href="/login">Chọn vai trò demo</Link>
+          <Link href="/login">{t("pickRole")}</Link>
         </Button>
       </div>
     );
@@ -105,16 +39,16 @@ export function ActionBar({ request, isAdmin, hasSession, pendingAction, onActio
   const isRunning = (action: RequestAction) => pendingAction === action;
 
   if (request.status === "DRAFT") {
-    return <ActionButton icon={FlaskConical} label="Chạy Dry-run" isRunning={isRunning("dryRun")} onRun={run("dryRun")} {...state} />;
+    return <ActionButton icon={FlaskConical} label={t("dryRun")} isRunning={isRunning("dryRun")} onRun={run("dryRun")} {...state} />;
   }
 
   if (request.status === "DRY_RUN") {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <ActionButton icon={Send} label="Gửi duyệt" isRunning={isRunning("submit")} onRun={run("submit")} {...state} />
+        <ActionButton icon={Send} label={t("submit")} isRunning={isRunning("submit")} onRun={run("submit")} {...state} />
         <ActionButton
           icon={FlaskConical}
-          label="Chạy lại Dry-run"
+          label={t("rerunDryRun")}
           variant="outline"
           isRunning={isRunning("dryRun")}
           onRun={run("dryRun")}
@@ -125,35 +59,35 @@ export function ActionBar({ request, isAdmin, hasSession, pendingAction, onActio
   }
 
   if (request.status === "PENDING_HITL") {
-    if (!isAdmin) return <Hint>Đang chờ IT_ADMIN duyệt.</Hint>;
+    if (!isAdmin) return <Hint>{t("awaitingAdmin")}</Hint>;
     const isBlocked = request.dry_run?.sod_violations.some((violation) => violation.severity === "CRITICAL") ?? false;
     return (
       <div className="flex flex-wrap items-center gap-2">
         <ConfirmedActionButton
           icon={Check}
-          label="Duyệt và thực thi"
+          label={t("approve")}
           isRunning={isRunning("approve")}
           isDisabled={isBusy || isBlocked}
-          confirmTitle="Thực thi các thay đổi quyền?"
-          confirmDescription="Quyền sẽ được cấp và thu hồi trên Google Workspace, GitHub, Jira và ERP. Hệ thống lưu snapshot để có thể rollback."
+          confirmTitle={t("approveConfirmTitle")}
+          confirmDescription={t("approveConfirmDescription")}
           onConfirm={run("approve")}
         />
-        <ActionButton icon={X} label="Từ chối" variant="outline" isRunning={isRunning("reject")} onRun={run("reject")} {...state} />
-        {isBlocked && <Hint>Không thể thực thi khi còn xung đột SoD mức CRITICAL.</Hint>}
+        <ActionButton icon={X} label={t("reject")} variant="outline" isRunning={isRunning("reject")} onRun={run("reject")} {...state} />
+        {isBlocked && <Hint>{t("blockedBySod")}</Hint>}
       </div>
     );
   }
 
   if (request.status === "EXECUTED") {
-    if (!isAdmin) return <Hint>Đã thực thi. Chỉ IT_ADMIN được rollback.</Hint>;
+    if (!isAdmin) return <Hint>{t("executedAdminOnly")}</Hint>;
     return (
       <ConfirmedActionButton
         icon={Undo2}
-        label="Rollback"
+        label={t("rollback")}
         variant="destructive"
         isRunning={isRunning("rollback")}
-        confirmTitle="Rollback yêu cầu này?"
-        confirmDescription="Toàn bộ quyền của nhân sự sẽ trở về snapshot trước khi thực thi."
+        confirmTitle={t("rollbackConfirmTitle")}
+        confirmDescription={t("rollbackConfirmDescription")}
         onConfirm={run("rollback")}
         {...state}
       />
