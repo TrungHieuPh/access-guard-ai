@@ -40,6 +40,7 @@ from app.services.policy_catalog import get_seed_policy
 from app.services.repositories.file_policy import POLICY_STORE_FILE, FilePolicyVersionRepository
 from app.services.rule_engine.policy_changes import compare_policies, merge_restored_policy
 from app.services.seed import HOLDINGS, SOFTWARE_ENGINEER
+from tests.helpers import EVERYTHING
 
 OTHER_IT_ADMIN = Actor(user_id="U-IT-02", name="IT Admin 2", role=Role.IT_ADMIN)
 NOTE = "Theo yêu cầu kiểm toán"
@@ -200,7 +201,7 @@ async def test_hr_can_review_but_not_edit(container: ServiceContainer, hr_manage
     with pytest.raises(PermissionDeniedError):
         await container.policy.save_draft(policy=get_seed_policy(), expected_revision=None, actor=hr_manager)
 
-    denied = (await container.audit_logs.list_newest_first())[0]
+    denied = (await container.audit_logs.list_page(EVERYTHING)).items[0]
     assert denied.action == f"{AuditAction.SAVE_POLICY_DRAFT}_DENIED"
     assert denied.actor_role == Role.HR_MANAGER and "requires role IT_ADMIN" in denied.detail
 
@@ -267,7 +268,10 @@ async def test_impact_names_the_people_and_roles_hit_by_a_new_rule(
 
     impact = await container.policy.preview_impact(draft.number)
 
-    assert [(item.employee_id, item.rule_id) for item in impact.new_violations] == [("E003", "SOD-900")]
+    assert [(item.employee_id, item.rule_id) for item in impact.new_violations] == [
+        ("E003", "SOD-900"),
+        ("E006", "SOD-900"),
+    ]
     assert SOFTWARE_ENGINEER in [conflict.job_role for conflict in impact.baseline_conflicts]
 
 
@@ -288,7 +292,7 @@ async def test_every_step_is_audited(
 ) -> None:
     await _put_in_force(container, stricter_policy, it_admin, hr_manager)
 
-    entries = [entry for entry in await container.audit_logs.list_newest_first() if "POLICY" in entry.action]
+    entries = [entry for entry in (await container.audit_logs.list_page(EVERYTHING)).items if "POLICY" in entry.action]
     assert [entry.action for entry in entries] == [
         AuditAction.APPROVE_POLICY,
         AuditAction.SUBMIT_POLICY,
@@ -334,14 +338,16 @@ async def test_a_disabled_role_is_not_offered_but_still_checks_its_people(
     assert await container.directory.get_role_baseline(SOFTWARE_ENGINEER)
     with pytest.raises(InvalidRequestError):
         await _create_pending_request(container, hr_manager)
-    assert not [a for a in await container.facade.list_alerts() if a.employee.id == "E003" and a.is_open]
+    assert not [
+        a for a in (await container.facade.list_alerts(EVERYTHING)).items if a.employee.id == "E003" and a.is_open
+    ]
 
 
 async def test_drift_alerts_follow_the_new_rules_at_once(
     container: ServiceContainer, it_admin: Actor, hr_manager: Actor
 ) -> None:
     async def read_severity() -> Severity:
-        alerts = await container.facade.list_alerts()
+        alerts = (await container.facade.list_alerts(EVERYTHING)).items
         return next(a.severity for a in alerts if a.employee.id == "E004" and a.system is SystemType.JIRA and a.is_open)
 
     assert await read_severity() is not Severity.CRITICAL
@@ -413,7 +419,7 @@ def test_policy_api_from_draft_to_approval(client: TestClient) -> None:
     assert client.post(f"{base}/approve", json=decision, headers=it_headers).status_code == 403
     assert client.post(f"{base}/approve", json={"expected_revision": 1}, headers=hr_headers).status_code == 409
     assert client.post(f"{base}/approve", json=decision, headers=hr_headers).json()["status"] == "ACTIVE"
-    assert [v["number"] for v in client.get("/policy/versions", headers=hr_headers).json()] == [2, 1]
+    assert [v["number"] for v in client.get("/policy/versions", headers=hr_headers).json()["items"]] == [2, 1]
 
 
 def test_policy_api_refuses_invalid_rules(client: TestClient) -> None:

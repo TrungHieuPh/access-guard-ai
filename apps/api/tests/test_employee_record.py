@@ -6,6 +6,7 @@ from app.core.security import Actor
 from app.schemas.request import CreateRequestInput, EmployeeSchema
 from app.services.rule_engine.employee_record import resolve_employee_after_execution
 from app.services.seed import ACCOUNTANT, FINANCE_MANAGER, SOFTWARE_ENGINEER, TECH_LEAD
+from tests.helpers import EVERYTHING
 
 PROMOTE_CHAU = CreateRequestInput(type=RequestType.INTERNAL_TRANSFER, employee_id="E002", to_role=FINANCE_MANAGER)
 
@@ -22,7 +23,7 @@ async def _execute(
 
 
 async def _open_alert_employee_ids(container: ServiceContainer) -> set[str]:
-    return {alert.employee.id for alert in await container.facade.list_alerts() if alert.is_open}
+    return {alert.employee.id for alert in (await container.facade.list_alerts(EVERYTHING)).items if alert.is_open}
 
 
 def test_resolved_record_per_request_type() -> None:

@@ -13,6 +13,7 @@ from app.core.enums import AuditAction, PolicyChangeKind, PolicyEvent, PolicyVer
 from app.core.exceptions import InvalidRequestError, PermissionDeniedError, StaleRevisionError
 from app.core.security import Actor
 from app.schemas.account import AccountPermissionSchema
+from app.schemas.page import Page, PageQuery
 from app.schemas.policy import AccessPolicy
 from app.schemas.policy_version import (
     PolicyImpactSchema,
@@ -23,6 +24,7 @@ from app.schemas.policy_version import (
 from app.services.events.publisher import AuditEventPublisher
 from app.services.policy.state_machine import OPEN_STATUSES, next_policy_status
 from app.services.repositories import DirectoryReader, PolicyVersionRepository
+from app.services.repositories.paging import IndexedRow, index_row, paginate
 from app.services.rule_engine.policy_changes import compare_policies, merge_restored_policy
 from app.services.rule_engine.policy_impact import assess_policy_impact
 
@@ -42,6 +44,12 @@ def _describe_version(version: PolicyVersionSchema) -> str:
     changes = "; ".join(f"{_CHANGE_VERBS[change.kind]} {change.label}" for change in version.changes)
     note = version.review_note or version.change_note
     return f"Phiên bản {version.number}: {changes or 'không có thay đổi'}" + (f". Ghi chú: {note}" if note else "")
+
+
+def _index_version(version: PolicyVersionSchema) -> IndexedRow[PolicyVersionSummarySchema]:
+    """Found by number, by what changed, and by who wrote, submitted or reviewed it."""
+    people = (version.created_by, version.submitted_by, version.reviewed_by)
+    return index_row(version.to_summary(), _describe_version(version), version.change_note, *people)
 
 
 def check_proposed_policy(active: AccessPolicy, proposed: AccessPolicy) -> None:
@@ -77,8 +85,9 @@ class PolicyService:
         can_review = open_version is not None and actor.user_id not in open_version.editor_ids
         return PolicyOverviewSchema(active=await self._versions.get_active(), open=open_version, can_review=can_review)
 
-    async def list_versions(self, *, limit: int) -> list[PolicyVersionSummarySchema]:
-        return [version.to_summary() for version in (await self._versions.list_newest_first())[:limit]]
+    async def list_versions(self, query: PageQuery) -> Page[PolicyVersionSummarySchema]:
+        """Newest first."""
+        return paginate((_index_version(version) for version in await self._versions.list_newest_first()), query)
 
     async def get_version(self, number: int) -> PolicyVersionSchema:
         return await self._versions.get(number)

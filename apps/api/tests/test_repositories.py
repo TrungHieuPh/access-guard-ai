@@ -10,6 +10,7 @@ from app.services.provisioners.factory import ProvisionerFactory
 from app.services.provisioning_facade import build_remediation_input
 from app.services.repositories.in_memory import InMemoryDriftAlertRepository
 from app.services.seed import EMPLOYEES, HOLDINGS, HR_SPECIALIST, build_seeded_system_store
+from tests.helpers import EVERYTHING
 
 
 def _alert(alert_id: str, employee_index: int, kind: DriftKind) -> DriftAlertSchema:
@@ -40,7 +41,7 @@ async def test_save_then_get_and_list_in_insertion_order() -> None:
     await repository.save(second)
 
     assert await repository.get("ALT-02") == second
-    assert [alert.id for alert in await repository.list_all()] == ["ALT-01", "ALT-02"]
+    assert [alert.id for alert in (await repository.list_page(EVERYTHING)).items] == ["ALT-01", "ALT-02"]
 
 
 async def test_saving_an_existing_id_replaces_it_in_place() -> None:
@@ -49,7 +50,7 @@ async def test_saving_an_existing_id_replaces_it_in_place() -> None:
 
     await repository.save(_alert("ALT-01", 3, DriftKind.GHOST_ACCOUNT).model_copy(update={"status": "RESOLVED"}))
 
-    assert [alert.status for alert in await repository.list_all()] == [AlertStatus.RESOLVED]
+    assert [alert.status for alert in (await repository.list_page(EVERYTHING)).items] == [AlertStatus.RESOLVED]
 
 
 async def test_returned_alerts_are_copies() -> None:

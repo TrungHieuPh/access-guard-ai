@@ -8,11 +8,12 @@ from dataclasses import dataclass
 from time import perf_counter
 from typing import Any, Protocol
 
-from pydantic import BaseModel, ValidationError
-from pydantic_core import to_json
+from pydantic import BaseModel, JsonValue, ValidationError
+from pydantic_core import to_jsonable_python
 
 from app.core.enums import AgentToolName, PolicyDocument
-from app.core.exceptions import DomainError, PermissionDeniedError
+from app.core.exceptions import DomainError, NotFoundError, PermissionDeniedError
+from app.core.text import normalise_text
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.agent import (
     AgentStepSchema,
@@ -21,12 +22,14 @@ from app.schemas.agent import (
     JobRoleOptionSchema,
 )
 from app.schemas.job_role import JobRoleSchema
-from app.schemas.request import CreateRequestInput, DryRunResultSchema
-from app.services.agent.text_matching import match_employees
+from app.schemas.request import CreateRequestInput, DryRunResultSchema, EmployeeSchema
+from app.services.agent.mentions import clean_message, find_mentions, find_tags
+from app.services.agent.person_tasks import PersonTask, split_by_person
+from app.services.agent.text_matching import match_employees, split_words
 from app.services.policy.documents import read_policy_document
 from app.services.repositories import ActivePolicySource, DirectoryReader
 
-MAX_STEP_OUTPUT_LENGTH = 4000
+MAX_EMPLOYEE_MATCHES = 20
 
 # Without these the agent could neither identify anyone nor prove that a proposal is safe.
 REQUIRED_TOOLS = frozenset({AgentToolName.FIND_EMPLOYEE, AgentToolName.LIST_JOB_ROLES, AgentToolName.SIMULATE_CHANGE})
@@ -82,7 +85,8 @@ class AgentToolbox:
     def _build_tools(self) -> dict[AgentToolName, AgentTool]:
         return {
             AgentToolName.FIND_EMPLOYEE: AgentTool(
-                "Tìm nhân viên theo mã, email, họ tên hoặc tên gọi. Trả về danh sách ứng viên.",
+                "Tìm nhân viên theo mã, email, họ tên hoặc tên gọi. "
+                f"Trả về tối đa {MAX_EMPLOYEE_MATCHES} ứng viên; nếu có nhiều người trùng, hãy hỏi mã hoặc email.",
                 FindEmployeeArgs,
                 self._find_employee,
             ),
@@ -117,7 +121,7 @@ class AgentToolbox:
         except (DomainError, ValidationError) as error:
             self._record(name, arguments, str(error), started_at, is_successful=False)
             raise
-        self._record(name, arguments, to_json(result).decode(), started_at, is_successful=True)
+        self._record(name, arguments, to_jsonable_python(result), started_at, is_successful=True)
         return result
 
     async def _run(self, name: AgentToolName, arguments: Mapping[str, object]) -> object:
@@ -130,7 +134,7 @@ class AgentToolbox:
         self,
         name: AgentToolName,
         arguments: Mapping[str, object],
-        output: str,
+        output: JsonValue,
         started_at: float,
         *,
         is_successful: bool,
@@ -139,15 +143,40 @@ class AgentToolbox:
             AgentStepSchema(
                 tool=name,
                 arguments=dict(arguments),
-                output=output[:MAX_STEP_OUTPUT_LENGTH],
+                output=output,
                 is_successful=is_successful,
                 elapsed_ms=round((perf_counter() - started_at) * 1000),
             )
         )
 
     # ---- typed shortcuts for the deterministic code ----------------------------
-    async def find_employees(self, query: str) -> list[EmployeeSummarySchema]:
-        return await self.call(AgentToolName.FIND_EMPLOYEE, {"query": query})
+    async def split_by_person(self, message: str) -> list[PersonTask]:
+        """Everyone the message names, looked up in one pass. Recorded as one find_employee step."""
+        started_at = perf_counter()
+        text = clean_message(message)
+        employees = await self._directory.list_employees()
+        mentions = find_mentions(text, employees, self.get_job_roles(), find_tags(message))
+        tasks = split_by_person(text, mentions)
+        found = {item.id: item for task in tasks for item in task.candidates[:MAX_EMPLOYEE_MATCHES]}
+        output = to_jsonable_python([EmployeeSummarySchema.from_employee(employee) for employee in found.values()])
+        self._record(AgentToolName.FIND_EMPLOYEE, {"query": message}, output, started_at, is_successful=True)
+        return tasks
+
+    async def find_named_employee(self, employee_id: str, message: str) -> EmployeeSchema | None:
+        """The employee, if the message contains the given name."""
+        try:
+            employee = await self._directory.get_employee(employee_id.strip().upper())
+        except NotFoundError:
+            return None
+        given_name = normalise_text(employee.full_name).split()[-1]
+        return employee if given_name in split_words(normalise_text(message)) else None
+
+    def get_job_roles(self) -> list[JobRoleOptionSchema]:
+        return [
+            JobRoleOptionSchema(department=role.department, title=role.title, aliases=role.aliases)
+            for role in self._policy_source.get_active_policy().role_baselines
+            if role.is_enabled
+        ]
 
     async def list_job_roles(self) -> list[JobRoleOptionSchema]:
         return await self.call(AgentToolName.LIST_JOB_ROLES, {})
@@ -158,14 +187,10 @@ class AgentToolbox:
     # ---- handlers --------------------------------------------------------------
     async def _find_employee(self, arguments: FindEmployeeArgs) -> list[EmployeeSummarySchema]:
         matches = match_employees(arguments.query, await self._directory.list_employees())
-        return [EmployeeSummarySchema.from_employee(employee) for employee in matches]
+        return [EmployeeSummarySchema.from_employee(employee) for employee in matches[:MAX_EMPLOYEE_MATCHES]]
 
     async def _list_job_roles(self, _: NoArgs) -> list[JobRoleOptionSchema]:
-        return [
-            JobRoleOptionSchema(department=role.department, title=role.title, aliases=role.aliases)
-            for role in self._policy_source.get_active_policy().role_baselines
-            if role.is_enabled
-        ]
+        return self.get_job_roles()
 
     async def _simulate_change(self, proposal: CreateRequestInput) -> DryRunResultSchema:
         return await self._access.simulate_change(proposal)

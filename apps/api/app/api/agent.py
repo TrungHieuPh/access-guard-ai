@@ -1,8 +1,6 @@
 """Access agent routes: run it on a free-text request and manage it."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, status
 
 from app.api.deps import Agent, CurrentActor, get_current_actor
 from app.schemas.agent import (
@@ -10,11 +8,10 @@ from app.schemas.agent import (
     AgentOverviewSchema,
     AgentRunInput,
     AgentRunSchema,
+    ResolveRunItemInput,
     UpdateAgentConfigurationInput,
 )
-
-DEFAULT_RUN_LIMIT = 50
-MAX_RUN_LIMIT = 100
+from app.schemas.page import Page, PageParams
 
 router = APIRouter(prefix="/agent", tags=["agent"], dependencies=[Depends(get_current_actor)])
 
@@ -32,12 +29,17 @@ async def update_agent_configuration(
 
 
 @router.get("/runs")
-async def list_agent_runs(
-    agent: Agent, actor: CurrentActor, limit: Annotated[int, Query(ge=1, le=MAX_RUN_LIMIT)] = DEFAULT_RUN_LIMIT
-) -> list[AgentRunSchema]:
-    return await agent.list_runs(actor=actor, limit=limit)
+async def list_agent_runs(agent: Agent, actor: CurrentActor, query: PageParams) -> Page[AgentRunSchema]:
+    return await agent.list_runs(query, actor=actor)
 
 
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
 async def run_agent(run_input: AgentRunInput, agent: Agent, actor: CurrentActor) -> AgentRunSchema:
     return await agent.run(run_input.message, actor=actor)
+
+
+@router.post("/runs/{run_id}/items/{position}/resolve")
+async def resolve_run_item(
+    run_id: str, position: int, answer: ResolveRunItemInput, agent: Agent, actor: CurrentActor
+) -> AgentRunSchema:
+    return await agent.resolve_item(run_id, position, answer, actor=actor)

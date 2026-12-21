@@ -1,77 +1,122 @@
-"""Strategy pattern: a planner turns a free-text message into one proposed change, or a question back to the user."""
+"""Strategy pattern: a planner reads what the message asks for each person. Who those people are is already fixed.
+
+Nothing here is trusted: AgentService checks and simulates every intent before it becomes a DRAFT.
+"""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
 from app.core.enums import AgentEngine, ClarificationCode, RequestType
-from app.schemas.agent import ClarificationSchema, EmployeeSummarySchema, JobRoleOptionSchema
-from app.schemas.request import CreateRequestInput
-from app.services.agent.text_matching import detect_request_types, is_asking_to_keep_old_access, match_job_roles
+from app.schemas.agent import ClarificationSchema, JobRoleOptionSchema
+from app.schemas.job_role import JobRoleSchema
+from app.services.agent.person_tasks import PersonTask
+from app.services.agent.text_matching import detect_request_types, is_moving, is_refusing_change, match_job_roles
 from app.services.agent.toolbox import AgentToolbox
 
 
 @dataclass(frozen=True)
-class AgentDecision:
-    """Exactly one of `proposal` and `clarification` is set. A proposal is a suggestion: AgentService verifies it."""
+class ChangeIntent:
+    """The change asked for one person. What could not be read stays None, and the user is asked for it."""
 
-    proposal: CreateRequestInput | None = None
-    clarification: ClarificationSchema | None = None
+    request_type: RequestType | None = None
+    to_role: JobRoleSchema | None = None
+    role_options: tuple[JobRoleSchema, ...] = ()
+    """The roles that the text may mean, when there is more than one."""
+    is_keeping_old_access: bool = False
     rationale: str | None = None
+
+    @property
+    def is_complete(self) -> bool:
+        if self.request_type is RequestType.OFFBOARDING:
+            return True
+        return self.request_type is not None and self.to_role is not None
+
+
+@dataclass(frozen=True)
+class PlannedPerson:
+    task: PersonTask
+    intent: ChangeIntent
+
+
+@dataclass(frozen=True)
+class AgentPlan:
+    people: tuple[PlannedPerson, ...] = ()
+    clarification: ClarificationSchema | None = None
+    """Set when nobody was found, so there is nothing to show per person."""
     engine: AgentEngine = AgentEngine.RULE_BASED
     is_fallback: bool = False
 
 
-def ask(code: ClarificationCode, candidates: Sequence[str] = (), question: str | None = None) -> AgentDecision:
-    return AgentDecision(clarification=ClarificationSchema(code=code, question=question, candidates=list(candidates)))
-
-
 class AgentPlanner(Protocol):
-    async def plan(self, message: str, toolbox: AgentToolbox) -> AgentDecision: ...
+    async def plan(self, message: str, tasks: Sequence[PersonTask], toolbox: AgentToolbox) -> AgentPlan: ...
 
 
-def _describe_employee(employee: EmployeeSummarySchema) -> str:
-    return f"{employee.full_name} ({employee.id})"
+def _drop_current_roles(task: PersonTask, roles: list[JobRoleOptionSchema]) -> list[JobRoleOptionSchema]:
+    """ "from Accountant to Finance Manager" names two roles; the one already held is not the target."""
+    if len(roles) < 2:
+        return roles
+    current = {employee.job_role for employee in task.candidates}
+    return [role for role in roles if role.job_role not in current] or roles
+
+
+def _read_request_type(task: PersonTask, has_role: bool, inherited: RequestType | None) -> RequestType | None:
+    """Inherited: "Chuyển Châu lên Finance Manager, Huy sang Tech Lead". Never without a role of one's own."""
+    if is_refusing_change(task.action_text):
+        return None
+    found = detect_request_types(task.action_text)
+    if len(found) == 1:
+        return found[0]
+    if found or not has_role:
+        return None
+    if inherited not in (None, RequestType.OFFBOARDING):
+        return inherited
+    return RequestType.INTERNAL_TRANSFER if is_moving(task.action_text) else None
+
+
+def _read_intent(task: PersonTask, roles: Sequence[JobRoleOptionSchema], inherited: RequestType | None) -> ChangeIntent:
+    named_roles = match_job_roles(task.action_text, roles)
+    request_type = _read_request_type(task, bool(named_roles), inherited)
+    if request_type is RequestType.OFFBOARDING:
+        return ChangeIntent(request_type)
+    targets = _drop_current_roles(task, named_roles)
+    return ChangeIntent(
+        request_type=request_type,
+        to_role=targets[0].job_role if len(targets) == 1 else None,
+        role_options=tuple(role.job_role for role in targets) if len(targets) > 1 else (),
+        is_keeping_old_access=request_type is RequestType.INTERNAL_TRANSFER and task.is_keeping_old_access,
+    )
+
+
+def read_intents(tasks: Sequence[PersonTask], roles: Sequence[JobRoleOptionSchema]) -> list[ChangeIntent]:
+    """Keyword rules, one intent per task. Anything ambiguous is left open instead of guessed."""
+    intents: list[ChangeIntent] = []
+    inherited: RequestType | None = None
+    for task in tasks:
+        intent = ChangeIntent() if task.is_bystander else _read_intent(task, roles, inherited)
+        inherited = intent.request_type or inherited
+        intents.append(intent)
+    return intents
+
+
+def explain_missing_people(message: str) -> ClarificationSchema:
+    has_one_type = len(detect_request_types(message)) == 1
+    return ClarificationSchema(
+        code=ClarificationCode.EMPLOYEE_NOT_FOUND if has_one_type else ClarificationCode.REQUEST_TYPE_UNCLEAR
+    )
+
+
+def _needs_roles(tasks: Sequence[PersonTask]) -> bool:
+    targets = [task for task in tasks if not task.is_bystander]
+    return any(detect_request_types(task.action_text) != [RequestType.OFFBOARDING] for task in targets)
 
 
 class RuleBasedPlanner:
-    """Keyword matching. Used without an API key and as the LLM's fallback; asks whenever the text is ambiguous."""
+    """Keyword matching. Used without an API key and as the LLM's fallback."""
 
-    async def plan(self, message: str, toolbox: AgentToolbox) -> AgentDecision:
-        request_types = detect_request_types(message)
-        if len(request_types) != 1:
-            return ask(ClarificationCode.REQUEST_TYPE_UNCLEAR)
-        employees = await toolbox.find_employees(message)
-        if not employees:
-            return ask(ClarificationCode.EMPLOYEE_NOT_FOUND)
-        if len(employees) > 1:
-            return ask(ClarificationCode.EMPLOYEE_AMBIGUOUS, [_describe_employee(item) for item in employees])
-        return await self._propose(message, request_types[0], employees[0], toolbox)
-
-    async def _propose(
-        self, message: str, request_type: RequestType, employee: EmployeeSummarySchema, toolbox: AgentToolbox
-    ) -> AgentDecision:
-        if request_type is RequestType.OFFBOARDING:
-            return AgentDecision(CreateRequestInput(type=request_type, employee_id=employee.id, reason=message))
-        roles = await toolbox.list_job_roles()
-        targets = self._drop_current_role(request_type, employee, match_job_roles(message, roles))
-        if len(targets) != 1:
-            return ask(ClarificationCode.ROLE_UNCLEAR, [role.title for role in targets or roles])
-        proposal = CreateRequestInput(
-            type=request_type,
-            employee_id=employee.id,
-            to_role=targets[0].job_role,
-            handover_keep_old_access=(
-                request_type is RequestType.INTERNAL_TRANSFER and is_asking_to_keep_old_access(message)
-            ),
-            reason=message,
-        )
-        return AgentDecision(proposal)
-
-    def _drop_current_role(
-        self, request_type: RequestType, employee: EmployeeSummarySchema, roles: list[JobRoleOptionSchema]
-    ) -> list[JobRoleOptionSchema]:
-        """ "from Accountant to Finance Manager" names two roles; the one already held is not the target."""
-        if request_type is not RequestType.INTERNAL_TRANSFER or len(roles) < 2:
-            return roles
-        return [role for role in roles if (role.department, role.title) != (employee.department, employee.title)]
+    async def plan(self, message: str, tasks: Sequence[PersonTask], toolbox: AgentToolbox) -> AgentPlan:
+        if not tasks:
+            return AgentPlan(clarification=explain_missing_people(message))
+        roles = await toolbox.list_job_roles() if _needs_roles(tasks) else []
+        intents = read_intents(tasks, roles)
+        return AgentPlan(tuple(PlannedPerson(task, intent) for task, intent in zip(tasks, intents, strict=True)))

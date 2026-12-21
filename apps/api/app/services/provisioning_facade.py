@@ -13,7 +13,8 @@ from app.core.exceptions import (
 )
 from app.core.security import Actor
 from app.schemas.account import AccountPermissionSchema
-from app.schemas.alert import DriftAlertSchema
+from app.schemas.alert import DriftAlertPageSchema, DriftAlertSchema
+from app.schemas.page import Page, PageQuery
 from app.schemas.request import AccessRequestSchema, CreateRequestInput, DryRunResultSchema, JobRoleSchema
 from app.services.ai.risk_explainer import RiskExplainer, RiskSubject
 from app.services.commands.access_change import AccessChangeCommand
@@ -112,8 +113,8 @@ class ProvisioningFacade:
         self._drift_monitor = drift_monitor
 
     # ---- read ----------------------------------------------------------------
-    async def list_requests(self) -> list[AccessRequestSchema]:
-        return await self._access_requests.list_newest_first()
+    async def list_requests(self, query: PageQuery) -> Page[AccessRequestSchema]:
+        return await self._access_requests.list_page(query)
 
     async def get_request(self, request_id: str) -> AccessRequestSchema:
         return await self._access_requests.get(request_id)
@@ -126,10 +127,11 @@ class ProvisioningFacade:
         plan = await self._plan_changes(await self._build_draft(request_input, created_by=SIMULATION_LABEL))
         return DryRunResultSchema.from_report(plan.report_builder.build(), datetime.now(UTC))
 
-    async def list_alerts(self) -> list[DriftAlertSchema]:
-        return await self._drift_monitor.list_alerts()
+    async def list_alerts(self, query: PageQuery) -> DriftAlertPageSchema:
+        return await self._drift_monitor.list_alerts(query)
 
     async def scan_drift(self) -> None:
+        """Everyone in the company. Executing or rolling back a request checks only the person it is about."""
         await self._drift_monitor.scan()
 
     # ---- HR_MANAGER and IT_ADMIN ---------------------------------------------
@@ -199,14 +201,14 @@ class ProvisioningFacade:
         )
         access_request.status = next_status
         await self._access_requests.save(access_request)
-        await self._drift_monitor.scan()
+        await self._drift_monitor.scan_employee(access_request.employee.id)
         return access_request
 
     @audited_admin_action(AuditAction.REJECT)
     async def reject_request(self, request_id: str, *, actor: Actor) -> AccessRequestSchema:
         """PENDING_HITL -> REJECTED. Alerts waiting on this request can be remediated again."""
         access_request = await self._move(request_id, RequestEvent.REJECT)
-        await self._drift_monitor.release_remediation(request_id)
+        await self._drift_monitor.release_remediation(access_request.employee.id, request_id)
         return access_request
 
     @audited_admin_action(AuditAction.ROLLBACK)
@@ -220,7 +222,7 @@ class ProvisioningFacade:
         await self._directory.save_employee(snapshot.employee)
         access_request.status = next_status
         await self._access_requests.save(access_request)
-        await self._drift_monitor.scan()
+        await self._drift_monitor.scan_employee(access_request.employee.id)
         return access_request
 
     # ---- helpers -------------------------------------------------------------

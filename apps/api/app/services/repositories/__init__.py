@@ -8,7 +8,8 @@ from typing import Protocol
 
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.agent import AgentConfigurationSchema, AgentRunSchema
-from app.schemas.alert import DriftAlertSchema
+from app.schemas.alert import DriftAlertSchema, DriftAlertSummarySchema
+from app.schemas.page import Page, PageQuery
 from app.schemas.policy import AccessPolicy
 from app.schemas.policy_version import PolicyVersionSchema
 from app.schemas.request import AccessRequestSchema, AuditLogSchema, EmployeeSchema, JobRoleSchema
@@ -41,7 +42,11 @@ class PolicyVersionRepository(ActivePolicySource, Protocol):
 class DirectoryReader(Protocol):
     """HR directory, role baselines (from the rules in force) and the assets each employee owns."""
 
-    async def list_employees(self) -> list[EmployeeSchema]: ...
+    async def list_employees(self) -> list[EmployeeSchema]:
+        """The whole company: only for full scans and impact previews, never for a request that shows a list."""
+        ...
+
+    async def list_employee_page(self, query: PageQuery) -> Page[EmployeeSchema]: ...
 
     async def get_employee(self, employee_id: str) -> EmployeeSchema:
         """Raises NotFoundError when the employee does not exist."""
@@ -73,7 +78,9 @@ class AccessRequestRepository(Protocol):
         """Raises NotFoundError when the request does not exist."""
         ...
 
-    async def list_newest_first(self) -> list[AccessRequestSchema]: ...
+    async def list_page(self, query: PageQuery) -> Page[AccessRequestSchema]:
+        """Newest first."""
+        ...
 
 
 class SnapshotRepository(Protocol):
@@ -95,9 +102,19 @@ class DriftAlertRepository(Protocol):
         """Raises NotFoundError when the alert does not exist."""
         ...
 
-    async def list_all(self) -> list[DriftAlertSchema]:
-        """Oldest first."""
+    async def list_open(self) -> list[DriftAlertSchema]:
+        """Every unresolved alert of the company, oldest first."""
         ...
+
+    async def list_by_employee(self, employee_id: str) -> list[DriftAlertSchema]:
+        """Oldest first, resolved ones included."""
+        ...
+
+    async def list_page(self, query: PageQuery) -> Page[DriftAlertSchema]:
+        """Unresolved alerts before resolved ones, each oldest first."""
+        ...
+
+    async def summarise_open(self) -> DriftAlertSummarySchema: ...
 
 
 class AuditLogRepository(Protocol):
@@ -109,7 +126,9 @@ class AuditLogRepository(Protocol):
 
     async def count(self) -> int: ...
 
-    async def list_newest_first(self) -> list[AuditLogSchema]: ...
+    async def list_page(self, query: PageQuery) -> Page[AuditLogSchema]:
+        """Newest first."""
+        ...
 
 
 class AgentConfigurationRepository(Protocol):
@@ -121,8 +140,14 @@ class AgentConfigurationRepository(Protocol):
 class AgentRunRepository(Protocol):
     async def next_run_id(self) -> str: ...
 
-    async def save(self, run: AgentRunSchema) -> None: ...
+    async def save(self, run: AgentRunSchema) -> None:
+        """Adds the run, or replaces the stored one with the same id."""
+        ...
 
-    async def list_newest_first(self, *, limit: int, actor_id: str | None = None) -> list[AgentRunSchema]:
-        """`actor_id` keeps only the runs that person started."""
+    async def get(self, run_id: str) -> AgentRunSchema:
+        """Raises NotFoundError when the run does not exist."""
+        ...
+
+    async def list_page(self, query: PageQuery, *, actor_id: str | None = None) -> Page[AgentRunSchema]:
+        """Newest first. `actor_id` keeps only the runs that person started."""
         ...
