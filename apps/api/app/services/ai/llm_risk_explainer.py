@@ -14,7 +14,6 @@ from app.schemas.explanation import AiExplanationSchema
 from app.services.ai.policy_loader import read_policy_text
 from app.services.ai.risk_explainer import (
     OFFBOARDING_POLICY_FILE,
-    SOD_POLICY_FILE,
     RiskExplainer,
     RiskSubject,
     TemplateRiskExplainer,
@@ -31,14 +30,12 @@ LLM_MAX_RETRIES = 1
 
 _SYSTEM_PROMPT = """Bạn là trợ lý giải thích rủi ro cấp quyền IT cho người duyệt (IT Admin).
 Rule Engine đã xác định xong các xung đột SoD và tài nguyên bị ảnh hưởng; danh sách đó là sự thật duy nhất.
-Nhiệm vụ của bạn chỉ là GIẢI THÍCH bằng tiếng Việt, ngắn gọn, dựa trên chính sách bên dưới:
+Nhiệm vụ của bạn chỉ là GIẢI THÍCH bằng tiếng Việt, ngắn gọn, dựa trên dữ liệu được cung cấp và checklist bên dưới
+(risk và remediation là lời văn chính thức của luật đang hiệu lực):
 - Không thêm, bớt hay đổi mức độ của bất kỳ xung đột nào. Không kết luận nên duyệt hay từ chối.
 - summary: 1 đoạn cho mỗi xung đột (nêu mã luật, hai quyền xung đột, vì sao nguy hiểm), 1 đoạn về tài nguyên bị
   ảnh hưởng nếu có. Các đoạn cách nhau bằng một dòng trống.
 - recommendations: các bước xử lý cụ thể, mỗi bước một câu, chỉ dựa trên chính sách và dữ liệu được cung cấp.
-
-# Chính sách SoD
-{sod_policy}
 
 # Checklist offboarding
 {offboarding_policy}"""
@@ -67,6 +64,8 @@ def build_explanation_messages(
                 "rule_id": violation.rule_id,
                 "severity": violation.severity,
                 "title": violation.title,
+                "risk": violation.risk,
+                "remediation": violation.remediation,
                 "conflicting": [describe_permission(permission) for permission in violation.conflicting],
             }
             for violation in violations
@@ -76,7 +75,6 @@ def build_explanation_messages(
         ],
     }
     system_prompt = _SYSTEM_PROMPT.format(
-        sod_policy=read_policy_text(SOD_POLICY_FILE),
         offboarding_policy=read_policy_text(OFFBOARDING_POLICY_FILE),
     )
     return [SystemMessage(system_prompt), HumanMessage(json.dumps(facts, ensure_ascii=False, indent=2))]

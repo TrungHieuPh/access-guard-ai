@@ -1,33 +1,38 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Ghost, Radar, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 import { EmptyScreen } from "@/components/empty-screen";
 import { PageHeader } from "@/components/page-header";
-import { ErrorAlert, LoadingRows } from "@/components/query-state";
+import { PagedListFrame } from "@/components/paged-list-frame";
+import { ErrorAlert } from "@/components/query-state";
 import { SeverityBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import { api, isNotFoundError } from "@/lib/api";
-import { formatDateTime, SYSTEM_LABEL } from "@/lib/labels";
-import type { DriftAlert } from "@/lib/types";
+import { formatJobRole, SYSTEM_LABEL } from "@/lib/labels";
+import type { DriftAlert, DriftAlertPage } from "@/lib/types";
+import { useFormatDateTime } from "@/lib/use-format-date-time";
+import { usePagedList } from "@/lib/use-paged-list";
 
-const ALERT_KIND = {
-  GHOST_ACCOUNT: { label: "Ghost account", icon: Ghost },
-  EXCESS_ACCESS: { label: "Access drift", icon: ShieldAlert },
+const ALERT_KIND_ICON = {
+  GHOST_ACCOUNT: Ghost,
+  EXCESS_ACCESS: ShieldAlert,
 } as const;
 
 const QUERY_KEYS_TO_REFRESH = ["alerts", "requests", "audit-logs"];
 
 export default function AlertsPage() {
+  const t = useTranslations("alerts");
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: alerts, isPending, error } = useQuery({ queryKey: ["alerts"], queryFn: api.listAlerts });
+  const list = usePagedList({ queryKey: "alerts", fetchPage: api.listAlerts });
 
   const remediate = useMutation({
     mutationFn: api.remediateAlert,
@@ -39,52 +44,49 @@ export default function AlertsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Ghost account và access drift"
-        description="Rule Engine so sánh dữ liệu HR với quyền thực tế trên Google Workspace, GitHub, Jira, ERP."
-      />
-      {isPending && <LoadingRows />}
-      {error && <AlertsUnavailable error={error} />}
-      {remediate.error && <ErrorAlert title="Không tạo được yêu cầu thu hồi" error={remediate.error} />}
-      {alerts && alerts.length > 0 && <AlertSummary alerts={alerts} />}
-      {alerts && alerts.length > 0 && (
-        <ItemGroup className="gap-2">
-          {alerts.map((alert) => (
-            <AlertItem
-              key={alert.id}
-              alert={alert}
-              isRemediating={remediate.isPending && remediate.variables === alert.id}
-              isDisabled={remediate.isPending}
-              onRemediate={() => remediate.mutate(alert.id)}
-            />
-          ))}
-        </ItemGroup>
-      )}
-      {alerts?.length === 0 && (
-        <EmptyScreen
-          icon={ShieldCheck}
-          title="Không có cảnh báo"
-          description="Quyền thực tế đang khớp với dữ liệu HR và baseline của từng vai trò."
-        />
+      <PageHeader title={t("title")} description={t("description")} />
+      {remediate.error && <ErrorAlert title={t("remediateFailed")} error={remediate.error} />}
+      {list.page && !list.isEmpty && <AlertSummary summary={list.page.summary} />}
+      {isNotFoundError(list.error) ? (
+        <ScanUnavailable />
+      ) : (
+        <PagedListFrame
+          list={list}
+          searchPlaceholder={t("search")}
+          empty={{ icon: ShieldCheck, title: t("emptyTitle"), description: t("emptyDescription") }}
+        >
+          {(page) => (
+            <ItemGroup className="gap-2">
+              {page.items.map((alert) => (
+                <AlertItem
+                  key={alert.id}
+                  alert={alert}
+                  isRemediating={remediate.isPending && remediate.variables === alert.id}
+                  isDisabled={remediate.isPending}
+                  onRemediate={() => remediate.mutate(alert.id)}
+                />
+              ))}
+            </ItemGroup>
+          )}
+        </PagedListFrame>
       )}
     </>
   );
 }
 
 /** The scan endpoint may not be deployed yet: that is "no data", any other failure is an error. */
-function AlertsUnavailable({ error }: { error: unknown }) {
-  if (!isNotFoundError(error)) return <ErrorAlert error={error} />;
-
+function ScanUnavailable() {
+  const t = useTranslations("alerts");
   return (
     <EmptyScreen
       icon={Radar}
-      title="Chưa có dữ liệu quét"
-      description="Tính năng quét ghost account và access drift chưa được bật trên API. Khi có kết quả quét, cảnh báo sẽ hiện ở đây."
+      title={t("unavailableTitle")}
+      description={t("unavailableDescription")}
       action={
         <Button variant="outline" asChild>
           <Link href="/requests">
             <ClipboardList data-icon="inline-start" />
-            Xem yêu cầu cấp quyền
+            {t("viewRequests")}
           </Link>
         </Button>
       }
@@ -92,12 +94,12 @@ function AlertsUnavailable({ error }: { error: unknown }) {
   );
 }
 
-function AlertSummary({ alerts }: { alerts: DriftAlert[] }) {
-  const openAlerts = alerts.filter((alert) => alert.status !== "RESOLVED");
+function AlertSummary({ summary }: { summary: DriftAlertPage["summary"] }) {
+  const t = useTranslations("alerts.summary");
   const figures = [
-    { label: "Ghost account đang mở", value: openAlerts.filter((alert) => alert.kind === "GHOST_ACCOUNT").length },
-    { label: "Access drift đang mở", value: openAlerts.filter((alert) => alert.kind === "EXCESS_ACCESS").length },
-    { label: "Mức CRITICAL", value: openAlerts.filter((alert) => alert.severity === "CRITICAL").length },
+    { label: t("openGhost"), value: summary.open_ghost_accounts },
+    { label: t("openDrift"), value: summary.open_excess_access },
+    { label: t("critical"), value: summary.open_critical },
   ];
 
   return (
@@ -112,20 +114,19 @@ function AlertSummary({ alerts }: { alerts: DriftAlert[] }) {
   );
 }
 
-function AlertItem({
-  alert,
-  isRemediating,
-  isDisabled,
-  onRemediate,
-}: {
+interface AlertItemProps {
   alert: DriftAlert;
   isRemediating: boolean;
   isDisabled: boolean;
   onRemediate: () => void;
-}) {
-  const kind = ALERT_KIND[alert.kind];
-  const Icon = kind.icon;
-  const employeeRole = `${alert.employee.department} / ${alert.employee.title}`;
+}
+
+function AlertItem({ alert, isRemediating, isDisabled, onRemediate }: AlertItemProps) {
+  const t = useTranslations("alerts");
+  const formatDateTime = useFormatDateTime();
+  const Icon = ALERT_KIND_ICON[alert.kind];
+  const role = formatJobRole(alert.employee);
+  const isTerminated = alert.employee.status === "TERMINATED";
 
   return (
     <Item variant="outline">
@@ -134,14 +135,14 @@ function AlertItem({
       </ItemMedia>
       <ItemContent>
         <ItemTitle className="flex-wrap">
-          {kind.label}: {alert.employee.full_name}
+          {t("itemTitle", { kind: t(`kind.${alert.kind}`), name: alert.employee.full_name })}
           <SeverityBadge severity={alert.severity} />
           <Badge variant="outline">{SYSTEM_LABEL[alert.system]}</Badge>
         </ItemTitle>
         <ItemDescription>{alert.detail}</ItemDescription>
         <ItemDescription>
-          {alert.employee.status === "TERMINATED" ? `${employeeRole}, đã nghỉ việc.` : `${employeeRole}.`} Phát hiện lúc{" "}
-          {formatDateTime(alert.detected_at)}.
+          {isTerminated ? t("employeeTerminated", { role }) : t("employeeActive", { role })}{" "}
+          {t("detectedAt", { at: formatDateTime(alert.detected_at) })}
         </ItemDescription>
       </ItemContent>
       <ItemActions>
@@ -151,23 +152,14 @@ function AlertItem({
   );
 }
 
-function AlertItemAction({
-  alert,
-  isRemediating,
-  isDisabled,
-  onRemediate,
-}: {
-  alert: DriftAlert;
-  isRemediating: boolean;
-  isDisabled: boolean;
-  onRemediate: () => void;
-}) {
-  if (alert.status === "RESOLVED") return <Badge variant="success">Đã xử lý</Badge>;
+function AlertItemAction({ alert, isRemediating, isDisabled, onRemediate }: AlertItemProps) {
+  const t = useTranslations("alerts");
+  if (alert.status === "RESOLVED") return <Badge variant="success">{t("resolved")}</Badge>;
 
   if (alert.remediation_request_id) {
     return (
       <Button variant="outline" size="sm" asChild>
-        <Link href={`/requests/${alert.remediation_request_id}`}>Xem {alert.remediation_request_id}</Link>
+        <Link href={`/requests/${alert.remediation_request_id}`}>{t("viewRequest", { id: alert.remediation_request_id })}</Link>
       </Button>
     );
   }
@@ -175,7 +167,7 @@ function AlertItemAction({
   return (
     <Button size="sm" disabled={isDisabled} onClick={onRemediate}>
       {isRemediating ? <Spinner data-icon="inline-start" /> : <Zap data-icon="inline-start" />}
-      Tạo yêu cầu thu hồi
+      {t("remediate")}
     </Button>
   );
 }

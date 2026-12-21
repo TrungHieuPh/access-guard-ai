@@ -1,13 +1,18 @@
-"""Demo data: HR directory, role baselines (policies/role-access.md), current holdings and owned assets.
+"""Demo data: HR directory, current holdings and owned assets.
 
 Mirrors apps/web/src/lib/mock/seed.ts so the UI shows the same scenarios against the real API.
 """
 
+from collections.abc import Mapping
+from dataclasses import dataclass
+
 from app.core.enums import EmployeeStatus, ImpactKind, Role, SystemType
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.request import EmployeeSchema, JobRoleSchema
+from app.services.policy_catalog import get_seed_policy
 from app.services.provisioners.factory import MOCK_PROVISIONER_CLASSES
 from app.services.provisioners.mock_store import MockSystemStore
+from app.services.repositories import ActivePolicySource
 from app.services.repositories.in_memory import InMemoryDirectoryRepository
 from app.services.rule_engine.blast_radius import ImpactedResource
 
@@ -29,67 +34,17 @@ def _role(department: str, title: str) -> JobRoleSchema:
     return JobRoleSchema(department=department, title=title)
 
 
-_SOFTWARE_ENGINEER_BASE: PermissionSet = frozenset(
-    {
-        _perm(GWS, "Account", "User"),
-        _perm(GWS, "Group eng@", "Member"),
-        _perm(GWS, "Shared Drive Engineering", "Editor"),
-        _perm(GITHUB, "Org acme", "Member"),
-        _perm(GITHUB, "Team engineering", "Write"),
-    }
-)
-
 SOFTWARE_ENGINEER = _role("Engineering", "Software Engineer")
 TECH_LEAD = _role("Engineering", "Tech Lead")
 ACCOUNTANT = _role("Finance", "Accountant")
 FINANCE_MANAGER = _role("Finance", "Finance Manager")
 HR_SPECIALIST = _role("HR", "HR Specialist")
 IT_ADMINISTRATOR = _role("IT", "IT Administrator")
+QA_ENGINEER = _role("Engineering", "QA Engineer")
+SALES_EXECUTIVE = _role("Sales", "Sales Executive")
 
-ROLE_BASELINES: dict[JobRoleSchema, PermissionSet] = {
-    SOFTWARE_ENGINEER: _SOFTWARE_ENGINEER_BASE | {_perm(JIRA, "Project ENG", "Developer")},
-    TECH_LEAD: _SOFTWARE_ENGINEER_BASE
-    | {_perm(GITHUB, "Product repos", "Maintain"), _perm(JIRA, "Project ENG", "Project Admin")},
-    ACCOUNTANT: frozenset(
-        {
-            _perm(GWS, "Account", "User"),
-            _perm(GWS, "Group finance@", "Member"),
-            _perm(GWS, "Shared Drive Finance", "Editor"),
-            _perm(JIRA, "Project FIN", "User"),
-            _perm(ERP, "AP", "Create Vendor Invoice"),
-        }
-    ),
-    FINANCE_MANAGER: frozenset(
-        {
-            _perm(GWS, "Account", "User"),
-            _perm(GWS, "Group finance@", "Member"),
-            _perm(GWS, "Group managers@", "Member"),
-            _perm(GWS, "Shared Drive Finance", "Manager"),
-            _perm(JIRA, "Project FIN", "Project Admin"),
-            _perm(ERP, "AP", "Approve Payment"),
-            _perm(ERP, "GL", "View Reports"),
-        }
-    ),
-    HR_SPECIALIST: frozenset(
-        {
-            _perm(GWS, "Account", "User"),
-            _perm(GWS, "Group hr@", "Member"),
-            _perm(GWS, "Shared Drive HR-Confidential", "Editor"),
-            _perm(JIRA, "Project HR", "User"),
-            _perm(ERP, "HR", "Employee Record Edit"),
-            _perm(ERP, "Payroll", "View"),
-        }
-    ),
-    IT_ADMINISTRATOR: frozenset(
-        {
-            _perm(GWS, "Account", "User"),
-            _perm(GWS, "Admin Console", "User Management Admin"),
-            _perm(GITHUB, "Org acme", "Owner"),
-            _perm(JIRA, "JIRA", "Administrator"),
-            _perm(ERP, "Admin", "User Admin"),
-        }
-    ),
-}
+# What people were given in the past; the baselines in force come from the policy repository.
+ROLE_BASELINES: dict[JobRoleSchema, PermissionSet] = get_seed_policy().permissions_by_role()
 
 
 def _employee(
@@ -115,6 +70,12 @@ EMPLOYEES: list[EmployeeSchema] = [
     _employee("E003", "Hoàng Gia Huy", "huy.hoang@acme.vn", SOFTWARE_ENGINEER),
     _employee("E004", "Võ Thanh Tùng", "tung.vo@acme.vn", TECH_LEAD, EmployeeStatus.TERMINATED),
     _employee("E005", "Phạm Thu Hà", "ha.pham@acme.vn", HR_SPECIALIST),
+    # Five people with the same name: the agent must ask which one is meant, never pick.
+    _employee("E006", "Nguyễn Minh Quân", "quan.nguyen@acme.vn", SOFTWARE_ENGINEER),
+    _employee("E007", "Nguyễn Minh Quân", "quan.nguyen2@acme.vn", ACCOUNTANT),
+    _employee("E008", "Nguyễn Minh Quân", "quan.nguyen3@acme.vn", SALES_EXECUTIVE),
+    _employee("E009", "Nguyễn Minh Quân", "quan.nguyen4@acme.vn", QA_ENGINEER),
+    _employee("E010", "Nguyễn Minh Quân", "quan.nguyen5@acme.vn", SOFTWARE_ENGINEER, EmployeeStatus.TERMINATED),
 ]
 
 # What each employee actually holds today in the four mock systems.
@@ -132,6 +93,11 @@ HOLDINGS: dict[str, PermissionSet] = {
     ),
     # Payroll Run/Edit was granted "temporarily" during year-end closing and never removed (drift).
     "E005": ROLE_BASELINES[HR_SPECIALIST] | {_perm(ERP, "Payroll", "Run/Edit")},
+    "E006": ROLE_BASELINES[SOFTWARE_ENGINEER],
+    "E007": ROLE_BASELINES[ACCOUNTANT],
+    "E008": ROLE_BASELINES[SALES_EXECUTIVE],
+    "E009": ROLE_BASELINES[QA_ENGINEER],
+    "E010": frozenset(),  # terminated and fully revoked
 }
 
 # Resources owned by or assigned to each employee: the raw input for blast radius.
@@ -156,12 +122,24 @@ OWNED_ASSETS: dict[str, list[ImpactedResource]] = {
 }
 
 
-def build_seeded_system_store() -> MockSystemStore:
-    """Writes HOLDINGS into the store using each system's own raw field names (via its adapter)."""
+@dataclass(frozen=True)
+class CompanyData:
+    """Everything the in-memory stores start with. The benchmark swaps in a generated company."""
+
+    employees: list[EmployeeSchema]
+    holdings: Mapping[str, PermissionSet]
+    owned_assets: Mapping[str, list[ImpactedResource]]
+
+
+DEMO_COMPANY = CompanyData(EMPLOYEES, HOLDINGS, OWNED_ASSETS)
+
+
+def build_seeded_system_store(company: CompanyData = DEMO_COMPANY) -> MockSystemStore:
+    """Writes the holdings into the store using each system's own raw field names (via its adapter)."""
     store = MockSystemStore()
     for provisioner_class in MOCK_PROVISIONER_CLASSES:
         adapter = provisioner_class.adapter
-        for employee_id, permissions in HOLDINGS.items():
+        for employee_id, permissions in company.holdings.items():
             owned = sorted(
                 (p for p in permissions if p.system is adapter.system_type), key=lambda p: (p.resource, p.permission)
             )
@@ -169,5 +147,8 @@ def build_seeded_system_store() -> MockSystemStore:
     return store
 
 
-def build_seeded_directory() -> InMemoryDirectoryRepository:
-    return InMemoryDirectoryRepository([employee.model_copy() for employee in EMPLOYEES], ROLE_BASELINES, OWNED_ASSETS)
+def build_seeded_directory(
+    policy_source: ActivePolicySource, company: CompanyData = DEMO_COMPANY
+) -> InMemoryDirectoryRepository:
+    employees = [employee.model_copy() for employee in company.employees]
+    return InMemoryDirectoryRepository(employees, policy_source, company.owned_assets)

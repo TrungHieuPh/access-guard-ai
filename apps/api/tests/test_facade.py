@@ -14,6 +14,7 @@ from app.schemas.account import AccountPermissionSchema
 from app.schemas.request import AccessRequestSchema, CreateRequestInput
 from app.services.events.audit_chain import is_audit_chain_intact
 from app.services.seed import FINANCE_MANAGER, HOLDINGS, ROLE_BASELINES, SOFTWARE_ENGINEER
+from tests.helpers import EVERYTHING
 
 OFFBOARD_HUY = CreateRequestInput(type=RequestType.OFFBOARDING, employee_id="E003", reason="Nghỉ việc")
 ONBOARD_AN = CreateRequestInput(type=RequestType.ONBOARDING, employee_id="E001", to_role=SOFTWARE_ENGINEER)
@@ -30,7 +31,7 @@ async def _held_permissions(container: ServiceContainer, employee_id: str) -> fr
 
 
 async def _audit_actions(container: ServiceContainer) -> list[str]:
-    return [entry.action for entry in reversed(await container.audit_logs.list_newest_first())]
+    return [entry.action for entry in reversed((await container.audit_logs.list_page(EVERYTHING)).items)]
 
 
 async def _create_pending(
@@ -68,6 +69,7 @@ async def test_offboarding_flow_executes_then_rolls_back(
     assert await _held_permissions(container, "E003") == HOLDINGS["E003"]
 
     assert await _audit_actions(container) == [
+        "DRIFT_SCAN",
         "CREATE_REQUEST",
         "RUN_DRY_RUN",
         "SUBMIT_FOR_APPROVAL",
@@ -162,9 +164,9 @@ async def test_audit_log_is_hash_chained_and_detects_tampering(
 ) -> None:
     pending = await _create_pending(container, OFFBOARD_HUY, hr_manager)
     await container.facade.approve_and_execute(pending.id, actor=it_admin)
-    entries = list(reversed(await container.audit_logs.list_newest_first()))
+    entries = list(reversed((await container.audit_logs.list_page(EVERYTHING)).items))
 
-    assert len(entries) == 4
+    assert len(entries) == 5  # startup DRIFT_SCAN + create, dry-run, submit, execute
     assert is_audit_chain_intact(entries)
     assert entries[1].prev_hash == entries[0].hash
 

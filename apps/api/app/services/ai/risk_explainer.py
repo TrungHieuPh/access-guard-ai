@@ -6,22 +6,16 @@ The explainer only describes risk. It never decides a conflict, computes a diff 
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.core.enums import ImpactKind, RequestType, SystemType
+from app.core.enums import ImpactKind, RequestType
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.explanation import AiExplanationSchema
+from app.services.labels import SYSTEM_LABELS
 from app.services.rule_engine.blast_radius import ImpactedResource
-from app.services.rule_engine.sod import SodViolation, find_sod_rule
+from app.services.rule_engine.sod import SodViolation
 
 SOD_POLICY_FILE = "sod-rules.md"
 OFFBOARDING_POLICY_FILE = "offboarding-checklist.md"
 BLAST_RADIUS_CITATION = f"{OFFBOARDING_POLICY_FILE} § 2. Blast Radius"
-
-SYSTEM_LABELS: dict[SystemType, str] = {
-    SystemType.GOOGLE_WORKSPACE: "Google Workspace",
-    SystemType.GITHUB: "GitHub",
-    SystemType.JIRA: "Jira",
-    SystemType.ERP: "ERP",
-}
 
 _HANDOVER_STEPS: dict[ImpactKind, str] = {
     ImpactKind.REPO: "Chuyển quyền admin repo",
@@ -73,7 +67,7 @@ class TemplateRiskExplainer:
         if not violations and not impact:
             return None
         paragraphs = [self._describe_violation(subject, violation) for violation in violations]
-        recommendations = [rule.remediation for v in violations if (rule := find_sod_rule(v.rule_id)) is not None]
+        recommendations = [violation.remediation for violation in violations]
         if impact:
             paragraphs.append(
                 f"Việc thu hồi ảnh hưởng {len(impact)} tài nguyên đang do {subject.employee_name} sở hữu hoặc "
@@ -88,8 +82,6 @@ class TemplateRiskExplainer:
 
     def _describe_violation(self, subject: RiskSubject, violation: SodViolation) -> str:
         first, second = violation.conflicting
-        rule = find_sod_rule(violation.rule_id)
-        risk = f" {rule.risk}" if rule is not None else ""
         cause = (
             " Xung đột phát sinh vì yêu cầu chọn giữ quyền vai trò cũ trong thời gian bàn giao."
             if subject.is_keeping_old_access
@@ -97,5 +89,5 @@ class TemplateRiskExplainer:
         )
         return (
             f"{violation.rule_id} ({violation.severity}): sau khi thực thi, {subject.employee_name} sẽ đồng thời có "
-            f'"{describe_permission(first)}" và "{describe_permission(second)}".{risk}{cause}'
+            f'"{describe_permission(first)}" và "{describe_permission(second)}". {violation.risk}{cause}'
         )

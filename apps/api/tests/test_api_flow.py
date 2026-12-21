@@ -31,11 +31,11 @@ def test_routes_require_a_token(client: TestClient) -> None:
 def test_directory_matches_the_frontend_contract(client: TestClient) -> None:
     headers = _login(client, Role.HR_MANAGER)
 
-    employees = client.get("/employees", headers=headers).json()
+    employees = client.get("/employees", headers=headers).json()["items"]
     roles = client.get("/roles", headers=headers).json()
 
     assert set(employees[0]) == {"id", "full_name", "email", "department", "title", "status"}
-    assert len(employees) == 5
+    assert len(employees) == 10
     assert {"department": "Finance", "title": "Finance Manager"} in roles
 
 
@@ -67,11 +67,12 @@ def test_offboarding_end_to_end_over_http(client: TestClient) -> None:
     assert client.post(f"/requests/{request_id}/approve", headers=admin_headers).status_code == 409
     assert client.post(f"/requests/{request_id}/rollback", headers=admin_headers).json()["status"] == "ROLLED_BACK"
 
-    assert [item["id"] for item in client.get("/requests", headers=hr_headers).json()] == [request_id]
+    assert [item["id"] for item in client.get("/requests", headers=hr_headers).json()["items"]] == [request_id]
     assert client.get(f"/requests/{request_id}", headers=hr_headers).json()["status"] == "ROLLED_BACK"
 
-    logs = client.get("/audit-logs", headers=admin_headers).json()
+    logs = client.get("/audit-logs", headers=admin_headers).json()["items"]
     assert [log["action"] for log in reversed(logs)] == [
+        "DRIFT_SCAN",
         "CREATE_REQUEST",
         "RUN_DRY_RUN",
         "SUBMIT_FOR_APPROVAL",

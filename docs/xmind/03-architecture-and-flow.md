@@ -9,6 +9,9 @@
 - requests/[id]/action-bar.tsx
 - audit-logs/page.tsx
 - alerts/page.tsx
+- assistant/page.tsx (gửi yêu cầu bằng lời cho agent)
+- agent/page.tsx (quản lý agent: cấu hình, lịch sử chạy)
+- policy/page.tsx (bộ luật: soạn bản nháp, xem ảnh hưởng, duyệt, lịch sử phiên bản)
 ### Gọi API
 - lib/api.ts dùng axios kèm Bearer token
 - lib/session.ts lưu phiên đăng nhập
@@ -20,6 +23,11 @@
 - components/dry-run/ai-explanation.tsx
 
 ## 2. API Routes apps/api/app/api
+### Quy ước cho API trả danh sách
+- Tham số limit (mặc định 20, tối đa 100), offset, search
+- Trả về items, total, limit, offset
+- Tìm không phân biệt hoa thường, dấu, thứ tự từ
+- Áp dụng cho /employees, /requests, /alerts, /audit-logs, /agent/runs, /policy/versions
 ### auth.py
 - POST /auth/login
 ### directory.py
@@ -34,8 +42,28 @@
 - POST /requests/{id}/approve
 - POST /requests/{id}/reject
 - POST /requests/{id}/rollback
+- POST /requests/batch/submit (gửi duyệt nhiều yêu cầu)
+- POST /requests/batch/approve (chỉ IT_ADMIN, từ chối yêu cầu có xung đột SoD)
+- Mỗi yêu cầu trong nhóm có kết quả và audit riêng, một yêu cầu lỗi không chặn yêu cầu khác
 ### audit_logs.py
 - GET /audit-logs
+### alerts.py
+- GET /alerts, kèm summary đếm cảnh báo chưa xử lý của toàn công ty
+- POST /alerts/{id}/remediate (tạo yêu cầu thu hồi ở DRAFT)
+### agent.py
+- GET /agent
+- PUT /agent/configuration (chỉ IT_ADMIN)
+- GET /agent/runs
+- POST /agent/runs
+- POST /agent/runs/{run_id}/items/{position}/resolve (bổ sung thông tin cho một người, chỉ người tạo lượt chạy hoặc IT_ADMIN)
+### policy.py
+- GET /policy
+- GET /policy/versions
+- GET /policy/versions/{number}
+- GET /policy/versions/{number}/impact
+- PUT /policy/draft (chỉ IT_ADMIN)
+- POST /policy/versions/{number}/submit, withdraw, discard, restore (chỉ IT_ADMIN)
+- POST /policy/versions/{number}/approve, reject (HR_MANAGER hoặc IT_ADMIN không tham gia soạn)
 ### deps.py
 - get_current_actor giải mã JWT
 - get_provisioning_facade
@@ -65,6 +93,10 @@
 - Kiểm mọi bước chuyển trạng thái
 
 ## 4. Rule Engine
+### policies/access-rules.yaml
+- Phiên bản 1 của luật SoD, baseline vai trò, quyền nhạy cảm
+- Từ phiên bản 2: sửa ở màn hình Bộ luật, lưu trong POLICY_STORE_DIR
+- Sai cấu trúc thì API không khởi động
 ### role_baseline.py
 - resolve_target_permissions
 - annotate_planned_changes
@@ -73,11 +105,19 @@
 - Kết quả ADD, KEEP, REVOKE
 ### sod.py
 - evaluate_sod_conflicts
-- SOD-001 đến SOD-006
+- Bộ luật gốc có 18 vai trò và SOD-001 đến SOD-012
 - CRITICAL chặn thực thi
 ### blast_radius.py
 - build_blast_radius
 - Repo, PR, ticket, drive, lịch, chứng từ ERP
+
+### policy_changes.py và policy_impact.py
+- So hai phiên bản, tính nhân viên và vai trò bị ảnh hưởng
+### Vòng đời một phiên bản
+- DRAFT, PENDING_APPROVAL, ACTIVE; mỗi lúc chỉ một bản đang mở
+- Người soạn không được tự duyệt; duyệt xong có hiệu lực ngay
+- Lấy lại bản cũ cũng tạo bản nháp mới và phải duyệt
+- Agent chỉ đọc luật đang hiệu lực, không sửa được
 
 ## 5. Provisioners
 ### ProvisionerFactory
@@ -108,7 +148,7 @@
 ## 7. AI Risk Explainer
 ### Đầu vào
 - Kết quả SoD và blast radius từ Rule Engine
-- sod-rules.md và offboarding-checklist.md
+- Rủi ro, cách xử lý lấy từ luật đang hiệu lực; offboarding-checklist.md
 ### LlmRiskExplainer
 - gpt-4o-mini, structured output
 - Timeout 12 giây, thử lại 1 lần
@@ -119,3 +159,38 @@
 - Tóm tắt rủi ro
 - Trích dẫn policy
 - Gợi ý bàn giao
+
+## 8. Agent điều phối
+### AgentService
+- Nhận yêu cầu bằng lời, nhiều nhất chỉ tạo DRAFT
+- Kiểm và mô phỏng lại mọi đề xuất bằng Rule Engine
+- Gặp SoD CRITICAL do giữ quyền cũ thì bỏ phần đó, chạy lại dry-run
+### Yêu cầu cho nhiều người
+- Một câu có thể nhắc nhiều người, mỗi người một vai trò mới riêng
+- Mỗi người thành một dòng kết quả và một DRAFT riêng, có dry-run riêng
+- Code đối chiếu danh sách người trong câu, không để LLM bỏ sót ai
+- Quá số người tối đa thì yêu cầu chia nhỏ
+### Trùng tên
+- Mã nhân sự hoặc email quyết định trước
+- Sau đó dùng phòng ban, chức danh có trong câu và loại người không hợp lệ
+- Vẫn còn nhiều người thì hỏi lại, agent không tự đoán
+### Bổ sung ngay trên bảng
+- Chọn người, vai trò hoặc loại yêu cầu cho dòng còn thiếu
+- Các dòng đã ổn gửi duyệt được trước
+### AgentToolbox
+- 6 công cụ chỉ đọc
+- Không có công cụ gửi duyệt, thực thi, từ chối, rollback
+### LlmPlanner và RuleBasedPlanner
+- Không có key hoặc LLM lỗi thì dùng RuleBasedPlanner
+### Quản lý
+- Bật tắt, model, giới hạn lượt gọi, số người tối đa mỗi lần gửi (mặc định 10), công cụ
+- Ghi audit UPDATE_AGENT, RUN_AGENT và RESOLVE_AGENT_ITEM
+
+## 9. Giám sát quyền lệch (DriftMonitor)
+### scan
+- Quét toàn bộ nhân viên khi khởi động và khi bộ luật mới có hiệu lực
+### scan_employee
+- Quét lại đúng một người sau khi duyệt hoặc rollback yêu cầu của người đó
+- Quyền bị sửa ngoài ứng dụng của người khác chỉ được phát hiện ở lần quét toàn bộ kế tiếp
+### Đo hiệu năng
+- Chạy trong apps/api: python -m scripts.benchmark_scale --employees 4000 100000

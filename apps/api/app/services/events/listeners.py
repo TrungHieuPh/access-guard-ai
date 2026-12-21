@@ -2,7 +2,14 @@ from app.services.events.audit_chain import GENESIS_HASH, build_audit_log
 from app.services.events.publisher import DomainEvent, EventType
 from app.services.repositories import AuditLogRepository
 
-_AUDITED_EVENT_TYPES = frozenset({EventType.ADMIN_ACTION_RECORDED, EventType.REQUEST_STATUS_CHANGED})
+_AUDITED_EVENT_TYPES = frozenset(
+    {
+        EventType.ADMIN_ACTION_RECORDED,
+        EventType.REQUEST_STATUS_CHANGED,
+        EventType.DRIFT_SCAN_COMPLETED,
+        EventType.AGENT_RUN_COMPLETED,
+    }
+)
 
 
 class AuditLogListener:

@@ -8,6 +8,7 @@ import {
   Ticket,
   type LucideIcon,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
@@ -27,18 +28,19 @@ const describeResource = (item: ImpactedResource) =>
   item.detail ? `${SYSTEM_LABEL[item.system]}: ${item.detail}` : SYSTEM_LABEL[item.system];
 
 export function BlastRadiusCard({ items }: { items: ImpactedResource[] }) {
+  const t = useTranslations("blastRadius");
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Radar className="size-4" />
-          Blast radius ({items.length})
+          {t("title", { count: items.length })}
         </CardTitle>
-        <CardDescription>Tài nguyên bị ảnh hưởng khi thu hồi quyền.</CardDescription>
+        <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Không có tài nguyên nào bị ảnh hưởng.</p>
+          <p className="text-sm text-muted-foreground">{t("empty")}</p>
         ) : (
           <ItemGroup>
             {items.map((item) => {

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, FlaskConical } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import type { ComponentProps } from "react";
 
 import { AiExplanationCard } from "@/components/dry-run/ai-explanation";
@@ -17,9 +18,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyScreen } from "@/components/empty-screen";
 import { api } from "@/lib/api";
-import { formatDateTime, formatJobRole, REQUEST_TYPE_LABEL } from "@/lib/labels";
+import { formatJobRole } from "@/lib/labels";
 import { useSession } from "@/lib/session";
 import type { AccessRequest, DryRunResult, RequestStatus } from "@/lib/types";
+import { useFormatDateTime } from "@/lib/use-format-date-time";
 
 import { ActionBar, type RequestAction } from "./action-bar";
 
@@ -43,6 +45,7 @@ function stepVariant(stepIndex: number, currentIndex: number): BadgeVariant {
 }
 
 export function RequestDetail() {
+  const t = useTranslations("requestDetail");
   const { id } = useParams<{ id: string }>();
   const session = useSession();
   const queryClient = useQueryClient();
@@ -67,7 +70,7 @@ export function RequestDetail() {
       <Button variant="ghost" size="sm" className="self-start" asChild>
         <Link href="/requests">
           <ArrowLeft data-icon="inline-start" />
-          Danh sách yêu cầu
+          {t("backToList")}
         </Link>
       </Button>
 
@@ -83,7 +86,7 @@ export function RequestDetail() {
             pendingAction={mutation.isPending ? mutation.variables : undefined}
             onAction={mutation.mutate}
           />
-          {mutation.error && <ErrorAlert title="Thao tác không thực hiện được" error={mutation.error} />}
+          {mutation.error && <ErrorAlert title={t("actionFailed")} error={mutation.error} />}
           {request.dry_run ? <DryRunReport dryRun={request.dry_run} /> : <DryRunEmpty />}
         </>
       )}
@@ -101,6 +104,9 @@ function SummaryRow({ term, children }: { term: string; children: React.ReactNod
 }
 
 function RequestSummary({ request }: { request: AccessRequest }) {
+  const t = useTranslations("requestDetail");
+  const typeLabel = useTranslations("requestType");
+  const formatDateTime = useFormatDateTime();
   const currentIndex = WORKFLOW_STEPS.indexOf(request.status);
   const isOnMainPath = currentIndex >= 0;
 
@@ -108,29 +114,29 @@ function RequestSummary({ request }: { request: AccessRequest }) {
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-semibold">{request.id}</h1>
-        <Badge variant="outline">{REQUEST_TYPE_LABEL[request.type]}</Badge>
+        <Badge variant="outline">{typeLabel(request.type)}</Badge>
         <StatusBadge status={request.status} />
       </div>
 
       <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryRow term="Nhân sự">
+        <SummaryRow term={t("employee")}>
           <span className="font-medium">{request.employee.full_name}</span>
           <span className="block text-muted-foreground">{request.employee.email}</span>
         </SummaryRow>
-        <SummaryRow term="Vai trò hiện tại">{formatJobRole(request.from_role)}</SummaryRow>
-        <SummaryRow term="Vai trò mới">
+        <SummaryRow term={t("currentRole")}>{formatJobRole(request.from_role)}</SummaryRow>
+        <SummaryRow term={t("newRole")}>
           {formatJobRole(request.to_role)}
-          {request.handover_keep_old_access && <span className="block text-muted-foreground">Giữ quyền cũ 30 ngày để bàn giao</span>}
+          {request.handover_keep_old_access && <span className="block text-muted-foreground">{t("keepOldAccess")}</span>}
         </SummaryRow>
-        <SummaryRow term="Tạo bởi">
+        <SummaryRow term={t("createdBy")}>
           {request.created_by}
           <span className="block text-muted-foreground tabular-nums">{formatDateTime(request.created_at)}</span>
         </SummaryRow>
-        {request.reason && <SummaryRow term="Lý do">{request.reason}</SummaryRow>}
+        {request.reason && <SummaryRow term={t("reason")}>{request.reason}</SummaryRow>}
       </dl>
 
       {isOnMainPath && (
-        <ol className="flex flex-wrap items-center gap-1" aria-label="Tiến trình yêu cầu">
+        <ol className="flex flex-wrap items-center gap-1" aria-label={t("progress")}>
           {WORKFLOW_STEPS.map((step, index) => (
             <li key={step} className="flex items-center gap-1" aria-current={index === currentIndex ? "step" : undefined}>
               {index > 0 && <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />}
@@ -144,14 +150,16 @@ function RequestSummary({ request }: { request: AccessRequest }) {
 }
 
 function DryRunReport({ dryRun }: { dryRun: DryRunResult }) {
+  const t = useTranslations("requestDetail");
+  const formatDateTime = useFormatDateTime();
   return (
     <>
       <SodAlert violations={dryRun.sod_violations} />
       <div className="grid gap-4 xl:grid-cols-5">
         <Card className="xl:col-span-3">
           <CardHeader>
-            <CardTitle>Thay đổi quyền trước và sau</CardTitle>
-            <CardDescription>Dry-run lúc {formatDateTime(dryRun.generated_at)}. Chưa có gì thay đổi trên hệ thống thật.</CardDescription>
+            <CardTitle>{t("diffTitle")}</CardTitle>
+            <CardDescription>{t("diffDescription", { at: formatDateTime(dryRun.generated_at) })}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <DiffSummary diff={dryRun.diff} />
@@ -168,11 +176,6 @@ function DryRunReport({ dryRun }: { dryRun: DryRunResult }) {
 }
 
 function DryRunEmpty() {
-  return (
-    <EmptyScreen
-      icon={FlaskConical}
-      title="Chưa có kết quả Dry-run"
-      description="Chạy Dry-run để xem thay đổi quyền, blast radius và xung đột SoD. Dry-run không thay đổi gì trên hệ thống thật."
-    />
-  );
+  const t = useTranslations("requestDetail");
+  return <EmptyScreen icon={FlaskConical} title={t("dryRunEmptyTitle")} description={t("dryRunEmptyDescription")} />;
 }

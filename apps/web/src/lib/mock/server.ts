@@ -1,5 +1,6 @@
 // In-browser fake of apps/api. State lives in memory and resets on page reload.
 import { blastRadius, checkSod, entitlementsAfter, explainRisk, planDiff } from "@/lib/mock/engine";
+import { paginate } from "@/lib/mock/paging";
 import { ALERTS, ASSETS, EMPLOYEES, HOLDINGS, JOB_ROLES } from "@/lib/mock/seed";
 import { readSession } from "@/lib/session";
 import type {
@@ -8,7 +9,9 @@ import type {
   AuditLog,
   CreateRequestInput,
   DriftAlert,
+  Employee,
   Entitlement,
+  RequestBatchResult,
   RequestStatus,
   Role,
   Session,
@@ -32,7 +35,8 @@ function fnv1a(text: string): string {
 }
 
 const holdings: Record<string, Entitlement[]> = clone(HOLDINGS);
-const snapshots: Record<string, Entitlement[]> = {};
+const snapshots: Record<string, { entitlements: Entitlement[]; employee: Employee }> = {};
+const employees: Employee[] = clone(EMPLOYEES);
 const alerts: DriftAlert[] = clone(ALERTS);
 const logs: AuditLog[] = [];
 const requests: AccessRequest[] = [];
@@ -81,7 +85,7 @@ function requireItAdmin() {
 }
 
 function buildRequest(input: CreateRequestInput, createdBy: string, createdAt: string): AccessRequest {
-  const employee = EMPLOYEES.find((e) => e.id === input.employee_id);
+  const employee = employees.find((e) => e.id === input.employee_id);
   if (!employee) throw new Error(`Không tìm thấy nhân sự ${input.employee_id}`);
   const currentRole = { department: employee.department, title: employee.title };
   return {
@@ -97,6 +101,23 @@ function buildRequest(input: CreateRequestInput, createdBy: string, createdAt: s
     created_at: createdAt,
     dry_run: null,
   };
+}
+
+function saveEmployee(changes: Pick<Employee, "id"> & Partial<Employee>) {
+  const employee = employees.find((candidate) => candidate.id === changes.id);
+  if (employee) Object.assign(employee, changes);
+}
+
+/** Same rule as the API: executing a request also updates the HR record. */
+function applyToEmployeeRecord({ type, employee, to_role }: AccessRequest) {
+  if (type === "OFFBOARDING") saveEmployee({ id: employee.id, status: "TERMINATED" });
+  else if (to_role) saveEmployee({ id: employee.id, ...to_role, status: "ACTIVE" });
+}
+
+// The agent and the rule versions need the backend; a fake one would show answers nobody computed.
+async function rejectBackendOnlyCall(): Promise<never> {
+  await delay();
+  throw new Error("Mock mode không có agent và bộ luật. Đặt NEXT_PUBLIC_USE_MOCK=false và chạy apps/api để dùng.");
 }
 
 function computeDryRun(request: AccessRequest) {
@@ -153,6 +174,23 @@ async function transition(id: string, change: (request: AccessRequest) => void):
   return clone(request);
 }
 
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const listRuleIds = (request: AccessRequest) => request.dry_run?.sod_violations.map((violation) => violation.rule_id) ?? [];
+
+/** Same rule as the API: each request has its own result, and one that fails does not stop the others. */
+async function runBatch(ids: string[], action: (id: string) => Promise<unknown>): Promise<RequestBatchResult[]> {
+  const results: RequestBatchResult[] = [];
+  for (const id of ids) {
+    try {
+      await action(id);
+      results.push({ request_id: id, is_successful: true, error: null });
+    } catch (error) {
+      results.push({ request_id: id, is_successful: false, error: errorText(error) });
+    }
+  }
+  return results;
+}
+
 export const mockApi: Api = {
   async login(role) {
     await delay(150);
@@ -166,14 +204,14 @@ export const mockApi: Api = {
     return clone(JOB_ROLES);
   },
 
-  async listEmployees() {
+  async listEmployees(query) {
     await delay(100);
-    return clone(EMPLOYEES);
+    return paginate(employees, query, (e) => [e.id, e.full_name, e.email, e.department, e.title]);
   },
 
-  async listRequests() {
+  async listRequests(query) {
     await delay();
-    return clone([...requests].reverse());
+    return paginate([...requests].reverse(), query, (r) => [r.id, r.employee.id, r.employee.full_name, r.employee.email]);
   },
 
   async getRequest(id) {
@@ -213,7 +251,9 @@ export const mockApi: Api = {
         throw new Error(`Bị Rule Engine chặn do xung đột CRITICAL: ${blocking.map((v) => v.rule_id).join(", ")}.`);
       }
       const employeeId = request.employee.id;
-      snapshots[request.id] = clone(holdings[employeeId] ?? []);
+      const employee = employees.find((candidate) => candidate.id === employeeId) ?? request.employee;
+      snapshots[request.id] = clone({ entitlements: holdings[employeeId] ?? [], employee });
+      applyToEmployeeRecord(request);
       holdings[employeeId] = entitlementsAfter(request.dry_run!.diff);
       request.status = "EXECUTED";
       appendLog("APPROVED_AND_EXECUTED", request.id, `Đã áp dụng ${request.dry_run!.diff.length} thay đổi trên 4 hệ thống`);
@@ -232,14 +272,40 @@ export const mockApi: Api = {
     transition(id, (request) => {
       requireItAdmin();
       requireStatus(request, "EXECUTED");
-      holdings[request.employee.id] = snapshots[request.id];
+      const { entitlements, employee } = snapshots[request.id];
+      holdings[employee.id] = entitlements;
+      saveEmployee(employee);
       request.status = "ROLLED_BACK";
       appendLog("ROLLED_BACK", request.id, "Khôi phục quyền về snapshot trước khi thực thi");
     }),
 
-  async listAlerts() {
+  submitRequests: (ids) =>
+    runBatch(ids, async (id) => {
+      const request = findRequest(id).status === "DRAFT" ? await mockApi.runDryRun(id) : findRequest(id);
+      const isBlocked = request.dry_run?.sod_violations.some((violation) => violation.severity === "CRITICAL");
+      if (isBlocked) throw new Error(`Xung đột CRITICAL (${listRuleIds(request).join(", ")}) nên chưa gửi duyệt.`);
+      await mockApi.submitForApproval(id);
+    }),
+
+  approveRequests: (ids) =>
+    runBatch(ids, async (id) => {
+      const ruleIds = listRuleIds(findRequest(id));
+      if (ruleIds.length > 0) throw new Error(`Có cảnh báo SoD (${ruleIds.join(", ")}): cần mở yêu cầu và duyệt riêng.`);
+      await mockApi.approve(id);
+    }),
+
+  async listAlerts(query) {
     await delay();
-    return clone(alerts);
+    const open = alerts.filter((a) => a.status !== "RESOLVED");
+    const openFirst = [...open, ...alerts.filter((a) => a.status === "RESOLVED")];
+    return {
+      ...paginate(openFirst, query, (a) => [a.id, a.employee.id, a.employee.full_name, a.employee.email, a.system, a.detail]),
+      summary: {
+        open_ghost_accounts: open.filter((a) => a.kind === "GHOST_ACCOUNT").length,
+        open_excess_access: open.filter((a) => a.kind === "EXCESS_ACCESS").length,
+        open_critical: open.filter((a) => a.severity === "CRITICAL").length,
+      },
+    };
   },
 
   async remediateAlert(id) {
@@ -272,8 +338,25 @@ export const mockApi: Api = {
     return clone(request);
   },
 
-  async listAuditLogs() {
+  async listAuditLogs(query) {
     await delay();
-    return clone([...logs].reverse());
+    return paginate([...logs].reverse(), query, (l) => [l.id, l.actor, l.actor_role, l.action, l.request_id, l.detail]);
   },
+
+  getAgentOverview: rejectBackendOnlyCall,
+  updateAgentConfiguration: rejectBackendOnlyCall,
+  getPolicyOverview: rejectBackendOnlyCall,
+  listPolicyVersions: rejectBackendOnlyCall,
+  getPolicyVersion: rejectBackendOnlyCall,
+  previewPolicyImpact: rejectBackendOnlyCall,
+  savePolicyDraft: rejectBackendOnlyCall,
+  restorePolicyVersion: rejectBackendOnlyCall,
+  submitPolicy: rejectBackendOnlyCall,
+  withdrawPolicy: rejectBackendOnlyCall,
+  discardPolicy: rejectBackendOnlyCall,
+  approvePolicy: rejectBackendOnlyCall,
+  rejectPolicy: rejectBackendOnlyCall,
+  listAgentRuns: rejectBackendOnlyCall,
+  runAgent: rejectBackendOnlyCall,
+  resolveRunItem: rejectBackendOnlyCall,
 };

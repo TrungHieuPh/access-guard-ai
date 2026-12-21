@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import pytest
 
 from app.api.deps import ServiceContainer, build_service_container
+from app.core.config import Settings
 from app.core.enums import Role
 from app.core.security import Actor
 from app.services.ai.risk_explainer import TemplateRiskExplainer
@@ -13,9 +16,16 @@ def _actor(role: Role) -> Actor:
 
 
 @pytest.fixture
-def container() -> ServiceContainer:
-    """Fresh seeded services per test. The template explainer keeps tests offline (no LLM call)."""
-    return build_service_container(TemplateRiskExplainer())
+async def container(tmp_path: Path) -> ServiceContainer:
+    """Fresh seeded services per test, after the startup drift scan (as in the app).
+
+    The template explainer and the missing API key keep tests offline (no LLM call).
+    """
+    services = build_service_container(
+        TemplateRiskExplainer(), Settings(openai_api_key=None, policy_store_dir=tmp_path)
+    )
+    await services.facade.scan_drift()
+    return services
 
 
 @pytest.fixture
