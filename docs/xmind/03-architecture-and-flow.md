@@ -23,6 +23,11 @@
 - components/dry-run/ai-explanation.tsx
 
 ## 2. API Routes apps/api/app/api
+### Quy ước cho API trả danh sách
+- Tham số limit (mặc định 20, tối đa 100), offset, search
+- Trả về items, total, limit, offset
+- Tìm không phân biệt hoa thường, dấu, thứ tự từ
+- Áp dụng cho /employees, /requests, /alerts, /audit-logs, /agent/runs, /policy/versions
 ### auth.py
 - POST /auth/login
 ### directory.py
@@ -37,13 +42,20 @@
 - POST /requests/{id}/approve
 - POST /requests/{id}/reject
 - POST /requests/{id}/rollback
+- POST /requests/batch/submit (gửi duyệt nhiều yêu cầu)
+- POST /requests/batch/approve (chỉ IT_ADMIN, từ chối yêu cầu có xung đột SoD)
+- Mỗi yêu cầu trong nhóm có kết quả và audit riêng, một yêu cầu lỗi không chặn yêu cầu khác
 ### audit_logs.py
 - GET /audit-logs
+### alerts.py
+- GET /alerts, kèm summary đếm cảnh báo chưa xử lý của toàn công ty
+- POST /alerts/{id}/remediate (tạo yêu cầu thu hồi ở DRAFT)
 ### agent.py
 - GET /agent
 - PUT /agent/configuration (chỉ IT_ADMIN)
 - GET /agent/runs
 - POST /agent/runs
+- POST /agent/runs/{run_id}/items/{position}/resolve (bổ sung thông tin cho một người, chỉ người tạo lượt chạy hoặc IT_ADMIN)
 ### policy.py
 - GET /policy
 - GET /policy/versions
@@ -153,11 +165,32 @@
 - Nhận yêu cầu bằng lời, nhiều nhất chỉ tạo DRAFT
 - Kiểm và mô phỏng lại mọi đề xuất bằng Rule Engine
 - Gặp SoD CRITICAL do giữ quyền cũ thì bỏ phần đó, chạy lại dry-run
+### Yêu cầu cho nhiều người
+- Một câu có thể nhắc nhiều người, mỗi người một vai trò mới riêng
+- Mỗi người thành một dòng kết quả và một DRAFT riêng, có dry-run riêng
+- Code đối chiếu danh sách người trong câu, không để LLM bỏ sót ai
+- Quá số người tối đa thì yêu cầu chia nhỏ
+### Trùng tên
+- Mã nhân sự hoặc email quyết định trước
+- Sau đó dùng phòng ban, chức danh có trong câu và loại người không hợp lệ
+- Vẫn còn nhiều người thì hỏi lại, agent không tự đoán
+### Bổ sung ngay trên bảng
+- Chọn người, vai trò hoặc loại yêu cầu cho dòng còn thiếu
+- Các dòng đã ổn gửi duyệt được trước
 ### AgentToolbox
 - 6 công cụ chỉ đọc
 - Không có công cụ gửi duyệt, thực thi, từ chối, rollback
 ### LlmPlanner và RuleBasedPlanner
 - Không có key hoặc LLM lỗi thì dùng RuleBasedPlanner
 ### Quản lý
-- Bật tắt, model, giới hạn lượt gọi, công cụ
-- Ghi audit UPDATE_AGENT và RUN_AGENT
+- Bật tắt, model, giới hạn lượt gọi, số người tối đa mỗi lần gửi (mặc định 10), công cụ
+- Ghi audit UPDATE_AGENT, RUN_AGENT và RESOLVE_AGENT_ITEM
+
+## 9. Giám sát quyền lệch (DriftMonitor)
+### scan
+- Quét toàn bộ nhân viên khi khởi động và khi bộ luật mới có hiệu lực
+### scan_employee
+- Quét lại đúng một người sau khi duyệt hoặc rollback yêu cầu của người đó
+- Quyền bị sửa ngoài ứng dụng của người khác chỉ được phát hiện ở lần quét toàn bộ kế tiếp
+### Đo hiệu năng
+- Chạy trong apps/api: python -m scripts.benchmark_scale --employees 4000 100000
