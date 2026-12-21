@@ -75,6 +75,12 @@ export const EMPLOYEES: Employee[] = [
   emp("E003", "Hoàng Gia Huy", "huy.hoang@acme.vn", "Engineering", "Software Engineer"),
   emp("E004", "Võ Thanh Tùng", "tung.vo@acme.vn", "Engineering", "Tech Lead", "TERMINATED"),
   emp("E005", "Phạm Thu Hà", "ha.pham@acme.vn", "HR", "HR Specialist"),
+  // Namesakes, as in the API seed. Two hold another role there: the mock knows fewer roles.
+  emp("E006", "Nguyễn Minh Quân", "quan.nguyen@acme.vn", "Engineering", "Software Engineer"),
+  emp("E007", "Nguyễn Minh Quân", "quan.nguyen2@acme.vn", "Finance", "Accountant"),
+  emp("E008", "Nguyễn Minh Quân", "quan.nguyen3@acme.vn", "HR", "HR Specialist"),
+  emp("E009", "Nguyễn Minh Quân", "quan.nguyen4@acme.vn", "Engineering", "Tech Lead"),
+  emp("E010", "Nguyễn Minh Quân", "quan.nguyen5@acme.vn", "Engineering", "Software Engineer", "TERMINATED"),
 ];
 
 /** What each employee actually holds today in the 4 mock systems. */
@@ -90,6 +96,11 @@ export const HOLDINGS: Record<string, Entitlement[]> = {
   ],
   // Payroll Run/Edit was granted "temporarily" during year-end closing and never removed.
   E005: [...ROLE_BASELINES["HR/HR Specialist"], ent("ERP", "Payroll", "Run/Edit")],
+  E006: [...ROLE_BASELINES["Engineering/Software Engineer"]],
+  E007: [...ROLE_BASELINES["Finance/Accountant"]],
+  E008: [...ROLE_BASELINES["HR/HR Specialist"]],
+  E009: [...ROLE_BASELINES["Engineering/Tech Lead"]],
+  E010: [], // terminated and fully revoked
 };
 
 const asset = (

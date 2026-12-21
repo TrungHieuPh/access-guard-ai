@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -8,7 +7,6 @@ import { useMemo } from "react";
 
 import { columnHelper, DataTable } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
-import { QueryState } from "@/components/query-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -16,6 +14,7 @@ import { api } from "@/lib/api";
 import { NO_VALUE } from "@/lib/labels";
 import type { AuditLog } from "@/lib/types";
 import { useFormatDateTime } from "@/lib/use-format-date-time";
+import { usePagedList } from "@/lib/use-paged-list";
 
 const HASH_PREVIEW_LENGTH = 12;
 
@@ -80,7 +79,7 @@ function useAuditLogColumns() {
 export default function AuditLogsPage() {
   const t = useTranslations("auditLogs");
   const columns = useAuditLogColumns();
-  const { data, isPending, error } = useQuery({ queryKey: ["audit-logs"], queryFn: api.listAuditLogs });
+  const list = usePagedList({ queryKey: "audit-logs", fetchPage: api.listAuditLogs });
 
   return (
     <>
@@ -94,14 +93,12 @@ export default function AuditLogsPage() {
           </Badge>
         }
       />
-      <QueryState isPending={isPending} error={error} />
-      {data && (
-        <DataTable
-          columns={columns}
-          data={data}
-          empty={{ title: t("emptyTitle"), description: t("emptyDescription") }}
-        />
-      )}
+      <DataTable
+        columns={columns}
+        list={list}
+        searchPlaceholder={t("search")}
+        empty={{ title: t("emptyTitle"), description: t("emptyDescription") }}
+      />
     </>
   );
 }

@@ -1,18 +1,17 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { EngineBadge, OutcomeBadge } from "@/components/agent/run-badges";
+import { EngineBadge, RunOutcomes } from "@/components/agent/run-badges";
 import { RunResult } from "@/components/agent/run-result";
 import { columnHelper, DataTable } from "@/components/data-table";
-import { QueryState } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
 import type { AgentRun } from "@/lib/types";
 import { useFormatDateTime } from "@/lib/use-format-date-time";
+import { usePagedList } from "@/lib/use-paged-list";
 
 const col = columnHelper<AgentRun>();
 
@@ -39,9 +38,10 @@ function useRunColumns(onSelect: (run: AgentRun) => void) {
           header: t("columns.message"),
           cell: (info) => <span className="line-clamp-2 min-w-48 max-w-md whitespace-normal">{info.getValue()}</span>,
         }),
-        col.accessor("outcome", {
+        col.display({
+          id: "outcome",
           header: t("columns.outcome"),
-          cell: (info) => <OutcomeBadge outcome={info.getValue()} />,
+          cell: (info) => <RunOutcomes run={info.row.original} />,
         }),
         col.accessor("engine", { header: t("columns.engine"), cell: (info) => <EngineBadge engine={info.getValue()} /> }),
         col.accessor("created_by", { header: t("columns.createdBy") }),
@@ -59,14 +59,16 @@ export function RunHistory() {
   const t = useTranslations("agentRun");
   const [selectedRun, setSelectedRun] = useState<AgentRun | null>(null);
   const columns = useRunColumns(setSelectedRun);
-  const { data, isPending, error } = useQuery({ queryKey: ["agent-runs"], queryFn: api.listAgentRuns });
+  const list = usePagedList({ queryKey: "agent-runs", fetchPage: api.listAgentRuns });
 
   return (
     <>
-      <QueryState isPending={isPending} error={error} />
-      {data && (
-        <DataTable columns={columns} data={data} empty={{ title: t("emptyTitle"), description: t("emptyDescription") }} />
-      )}
+      <DataTable
+        columns={columns}
+        list={list}
+        searchPlaceholder={t("search")}
+        empty={{ title: t("emptyTitle"), description: t("emptyDescription") }}
+      />
       <Sheet open={selectedRun !== null} onOpenChange={(isOpen) => !isOpen && setSelectedRun(null)}>
         <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
           {selectedRun && (
@@ -76,7 +78,7 @@ export function RunHistory() {
                 <SheetDescription>{selectedRun.message}</SheetDescription>
               </SheetHeader>
               <div className="px-6 pb-6">
-                <RunResult run={selectedRun} />
+                <RunResult run={selectedRun} onRunChange={setSelectedRun} />
               </div>
             </>
           )}

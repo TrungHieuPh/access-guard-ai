@@ -49,6 +49,10 @@
     "next": "Trang sau",
     "last": "Trang cuối"
   },
+  "search": {
+    "noResultsTitle": "Không tìm thấy kết quả",
+    "noResultsDescription": "Thử từ khóa khác hoặc xóa ô tìm kiếm để xem tất cả."
+  },
   "login": {
     "title": "ITOPS-19 Access Provisioning",
     "subtitle": "Chọn vai trò demo để đăng nhập.",
@@ -85,12 +89,26 @@
       "roleChangeArrow": "chuyển sang",
       "status": "Trạng thái",
       "createdAt": "Tạo lúc"
+    },
+    "search": "Tìm theo mã yêu cầu, tên hoặc email nhân sự",
+    "sodConflict": "Có xung đột SoD",
+    "batch": {
+      "select": "Chọn {id}, {name}",
+      "selectPage": "Chọn mọi yêu cầu không xung đột trên trang này",
+      "approve": "Duyệt {count} yêu cầu",
+      "clear": "Bỏ chọn",
+      "confirmTitle": "Duyệt và thực thi {count} yêu cầu?",
+      "confirmDescription": "Quyền sẽ thay đổi trên hệ thống thật cho: {names}. Mỗi yêu cầu có audit log riêng và rollback riêng được.",
+      "failed": "Không duyệt được",
+      "approved": "Đã duyệt và thực thi {count} yêu cầu.",
+      "notApproved": "{count} yêu cầu chưa được duyệt",
+      "notApprovedReason": "{name} ({id}): {reason}"
     }
   },
   "requestForm": {
     "title": "Tạo yêu cầu",
     "description": "Yêu cầu được lưu ở trạng thái DRAFT. Chưa có thay đổi nào trên hệ thống thật cho tới khi IT_ADMIN duyệt.",
-    "lookupError": "Không tải được danh sách nhân sự và vai trò",
+    "lookupError": "Không tải được danh sách vai trò",
     "type": "Loại yêu cầu",
     "employee": "Nhân sự",
     "employeePlaceholder": "Chọn nhân sự",
@@ -116,7 +134,12 @@
       "employeeRequired": "Chọn nhân sự",
       "reasonTooLong": "Tối đa {max} ký tự",
       "roleRequired": "Chọn phòng ban và chức danh mới"
-    }
+    },
+    "employeeSearch": "Nhập tên, email hoặc mã nhân sự",
+    "employeeNoMatch": "Không có nhân sự nào khớp.",
+    "employeeMoreMatches": "Còn {count, number} người khớp. Nhập thêm để thu hẹp.",
+    "terminated": "Đã nghỉ",
+    "employeeDetail": "{role}, {email}"
   },
   "requestDetail": {
     "backToList": "Danh sách yêu cầu",
@@ -174,7 +197,8 @@
     "detectedAt": "Phát hiện lúc {at}.",
     "resolved": "Đã xử lý",
     "viewRequest": "Xem {id}",
-    "remediate": "Tạo yêu cầu thu hồi"
+    "remediate": "Tạo yêu cầu thu hồi",
+    "search": "Tìm theo nhân sự, hệ thống hoặc quyền"
   },
   "auditLogs": {
     "title": "Audit log",
@@ -190,7 +214,8 @@
       "request": "Yêu cầu",
       "detail": "Chi tiết",
       "hash": "Hash"
-    }
+    },
+    "search": "Tìm theo người thực hiện, thao tác hoặc mã yêu cầu"
   },
   "aiExplanation": {
     "title": "Giải thích của AI",
@@ -223,10 +248,10 @@
   },
   "assistant": {
     "title": "Trợ lý cấp quyền",
-    "description": "Mô tả yêu cầu bằng lời. Agent tra dữ liệu HR, đối chiếu luật và tạo bản nháp. Gửi duyệt và thực thi vẫn do người làm.",
+    "description": "Mô tả yêu cầu bằng lời, cho một hoặc nhiều người. Agent tra dữ liệu HR, đối chiếu luật và tạo bản nháp cho từng người. Gửi duyệt và thực thi vẫn do người làm.",
     "message": "Yêu cầu của bạn",
-    "messagePlaceholder": "Ví dụ: Chuyển Lê Minh Châu lên Finance Manager, giữ quyền cũ 30 ngày để bàn giao",
-    "messageHint": "Nêu tên nhân sự, việc cần làm và vai trò mới (nếu có).",
+    "messagePlaceholder": "Ví dụ: Chuyển @Lê Minh Châu lên Finance Manager, cho @Hoàng Gia Huy nghỉ việc",
+    "messageHint": "Gõ @ để chọn người, hoặc dán danh sách mã nhân sự. Mỗi người có thể chuyển sang một vai trò khác nhau.",
     "messageLength": "Nhập từ {min} đến {max} ký tự",
     "submit": "Gửi cho agent",
     "running": "Agent đang tra dữ liệu và đối chiếu luật…",
@@ -241,7 +266,8 @@
       "DRAFT_CREATED": "Đã tạo nháp",
       "PROPOSED": "Đề xuất",
       "NEEDS_CLARIFICATION": "Cần bổ sung",
-      "BLOCKED": "Bị luật chặn"
+      "BLOCKED": "Bị luật chặn",
+      "NO_CHANGE": "Không thay đổi"
     },
     "engine": {
       "LLM": "LLM",
@@ -250,31 +276,26 @@
     "fallback": "LLM không hoàn tất nên lần chạy này dùng bộ phân tích theo quy tắc.",
     "summary": "{type}: {name}",
     "duration": "{seconds} giây",
-    "avoidedTitle": "Đã bỏ phần giữ quyền cũ",
     "avoidedDescription": "Giữ quyền cũ cùng quyền mới vi phạm {rules}. Đề xuất này thu hồi quyền cũ cùng lúc cấp quyền mới. Dry-run chạy lại không còn các xung đột đó.",
     "blockedDescription": "Agent không tạo nháp vì Rule Engine báo xung đột mức CRITICAL.",
     "clarificationTitle": "Agent cần thêm thông tin",
     "clarification": {
       "REQUEST_TYPE_UNCLEAR": "Chưa rõ đây là cấp quyền cho người mới, chuyển vai trò hay nghỉ việc.",
-      "EMPLOYEE_NOT_FOUND": "Không tìm thấy nhân sự này trong dữ liệu HR. Kiểm tra lại họ tên.",
-      "EMPLOYEE_AMBIGUOUS": "Có nhiều người khớp tên. Ghi rõ họ tên đầy đủ.",
-      "EMPLOYEE_TERMINATED": "Nhân sự này đã nghỉ việc nên không chuyển vai trò được.",
-      "ROLE_UNCLEAR": "Chưa rõ vai trò mới. Chọn một trong các vai trò dưới đây."
+      "EMPLOYEE_NOT_FOUND": "Không tìm thấy nhân sự này trong dữ liệu HR. Kiểm tra lại tên hoặc mã.",
+      "EMPLOYEE_AMBIGUOUS": "Có nhiều người khớp tên này. Chọn đúng người.",
+      "EMPLOYEE_TERMINATED": "Nhân sự này đã nghỉ việc nên không chuyển vai trò được. Chọn loại yêu cầu khác hoặc người khác.",
+      "ROLE_UNCLEAR": "Chưa rõ vai trò mới. Chọn vai trò trong danh sách.",
+      "EMPLOYEE_MISMATCH": "Tên và mã nhân sự không cùng một người. Chọn đúng người.",
+      "TOO_MANY_PEOPLE": "Mỗi lần gửi tối đa {limit} người. Chia thành nhiều lần gửi.",
+      "CHECK_FAILED": "Chưa kiểm tra được người này: {reason}"
     },
-    "employee": "Nhân sự",
-    "currentRole": "Vai trò trong HR",
     "newRole": "Vai trò mới",
     "reason": "Lý do",
     "rationale": "Căn cứ của agent",
-    "openDraft": "Mở nháp {id}",
-    "createDraft": "Tạo nháp từ đề xuất",
-    "createDraftFailed": "Không tạo được nháp",
     "stepsTitle": "Các bước agent đã làm ({count})",
     "noSteps": "Agent chưa gọi công cụ nào.",
     "stepFailed": "Lỗi",
     "stepDuration": "{ms} ms",
-    "arguments": "Tham số",
-    "output": "Kết quả",
     "viewDetail": "Xem {id}",
     "emptyTitle": "Chưa có lần chạy nào",
     "emptyDescription": "Mỗi lần agent xử lý một yêu cầu, các bước và kết quả sẽ được lưu ở đây.",
@@ -285,7 +306,48 @@
       "engine": "Cách chạy",
       "createdBy": "Người gửi",
       "createdAt": "Thời điểm"
-    }
+    },
+    "search": "Tìm theo nội dung hoặc người tạo",
+    "outcomeCount": "{outcome}: {count}",
+    "summaryPeople": "Yêu cầu cho {count} người",
+    "people": "Kết quả theo từng người",
+    "mentionedAs": "Trong câu ghi: {mention}",
+    "revokeAll": "Thu hồi toàn bộ quyền",
+    "roleChangeArrow": "chuyển sang",
+    "noChange": "Chỉ được nhắc tới, không thay đổi quyền",
+    "keepsOldAccess": "Giữ quyền cũ trong thời gian bàn giao",
+    "openRequest": "Mở {id}",
+    "details": "Kiểm tra SoD và thay đổi quyền",
+    "employeeOptions": "Những người khớp",
+    "someoneElse": "Chọn người khác",
+    "rolePlaceholder": "Chọn vai trò mới",
+    "retryCheck": "Kiểm tra lại",
+    "submitRequests": "Gửi duyệt {count} yêu cầu",
+    "submitFailed": "Không gửi duyệt được",
+    "submitted": "Đã gửi duyệt {count} yêu cầu.",
+    "createDrafts": "Tạo {count} bản nháp",
+    "waitingRows": "{count} người còn cần bổ sung, có thể gửi sau."
+  },
+  "agentStep": {
+    "searchedFor": "Đã tìm theo",
+    "foundEmployees": "Người khớp ({count})",
+    "noEmployee": "Không có ai khớp.",
+    "terminated": "Đã nghỉ việc",
+    "triedChange": "Thay đổi đã thử",
+    "oldAccess": "Quyền cũ",
+    "oldAccessKept": "Giữ lại trong thời gian bàn giao",
+    "oldAccessRevoked": "Thu hồi",
+    "permissionChanges": "Thay đổi quyền",
+    "sodConflicts": "Xung đột SoD",
+    "noConflict": "Không có",
+    "employee": "Nhân sự",
+    "role": "Vai trò",
+    "permissions": "Quyền",
+    "noPermission": "Không có quyền nào",
+    "ownedAssets": "Tài nguyên đang sở hữu",
+    "document": "Tài liệu",
+    "content": "Nội dung",
+    "error": "Bước này không thực hiện được"
   },
   "agentTool": {
     "find_employee": {
@@ -334,7 +396,6 @@
     "maxToolCalls": "Số lần gọi công cụ tối đa",
     "maxToolCallsPlaceholder": "Ví dụ: 10",
     "maxToolCallsHint": "Từ {min} đến {max}. Quá giới hạn, agent chuyển sang bộ phân tích theo quy tắc.",
-    "maxToolCallsInvalid": "Nhập số nguyên từ {min} đến {max}",
     "toolsTitle": "Công cụ của agent",
     "toolsDescription": "Tất cả đều chỉ đọc. Công cụ bắt buộc không tắt được.",
     "required": "Bắt buộc",
@@ -350,7 +411,11 @@
     "saved": "Đã lưu cấu hình",
     "saveFailed": "Không lưu được cấu hình",
     "updatedBy": "{name} cập nhật lúc {at}.",
-    "neverUpdated": "Đang dùng cấu hình mặc định."
+    "neverUpdated": "Đang dùng cấu hình mặc định.",
+    "numberInvalid": "Nhập số nguyên từ {min} đến {max}",
+    "maxPeople": "Số người tối đa mỗi lần gửi",
+    "maxPeoplePlaceholder": "Ví dụ: 10",
+    "maxPeopleHint": "Từ {min} đến {max}. Quá giới hạn, agent yêu cầu chia nhỏ."
   },
   "accessPolicy": {
     "title": "Bộ luật",
@@ -525,7 +590,8 @@
       "changesTitle": "Thay đổi",
       "restore": "Lấy lại phiên bản này",
       "emptyTitle": "Chưa có phiên bản nào",
-      "emptyDescription": "Các phiên bản bộ luật sẽ hiện ở đây."
+      "emptyDescription": "Các phiên bản bộ luật sẽ hiện ở đây.",
+      "search": "Tìm theo lý do, người soạn hoặc người duyệt"
     },
     "form": {
       "requiredText": "Không được để trống",

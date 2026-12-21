@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Save, UserCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
-import { Controller, useForm, type Control } from "react-hook-form";
+import { useMemo, type ComponentProps } from "react";
+import { Controller, useForm, type Control, type FieldError as InputError } from "react-hook-form";
 import { z } from "zod";
 
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +28,11 @@ import { useFormatDateTime } from "@/lib/use-format-date-time";
 
 type FormControl = Control<UpdateAgentConfigurationInput>;
 
+interface NumberRange {
+  min: number;
+  max: number;
+}
+
 interface ConfigurationFormProps {
   overview: AgentOverview;
   canEdit: boolean;
@@ -35,18 +40,22 @@ interface ConfigurationFormProps {
   onSave: (input: UpdateAgentConfigurationInput) => void;
 }
 
-function useConfigurationSchema(min: number, max: number) {
+function useConfigurationSchema(toolCalls: NumberRange, people: NumberRange) {
   const t = useTranslations("agentAdmin");
   return useMemo(() => {
-    const rangeError = t("maxToolCallsInvalid", { min, max });
+    const wholeNumber = ({ min, max }: NumberRange) => {
+      const rangeError = t("numberInvalid", { min, max });
+      return z.number(rangeError).int(rangeError).min(min, rangeError).max(max, rangeError);
+    };
     return z.object({
       is_enabled: z.boolean(),
       can_create_drafts: z.boolean(),
       model: z.string(),
-      max_tool_calls: z.number(rangeError).int(rangeError).min(min, rangeError).max(max, rangeError),
+      max_tool_calls: wholeNumber(toolCalls),
+      max_people_per_run: wholeNumber(people),
       enabled_tools: z.array(z.custom<AgentToolName>()),
     });
-  }, [t, min, max]);
+  }, [t, toolCalls, people]);
 }
 
 function SwitchField({
@@ -147,6 +156,26 @@ function ModelField({ control, models, isDisabled }: { control: FormControl; mod
   );
 }
 
+type NumberFieldProps = ComponentProps<typeof Input> & {
+  id: string;
+  label: string;
+  hint: string;
+  error: InputError | undefined;
+  isDisabled: boolean;
+};
+
+function NumberField({ id, label, hint, error, isDisabled, ...props }: NumberFieldProps) {
+  return (
+    <Field data-invalid={Boolean(error)} data-disabled={isDisabled}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {/* `readOnly`, not `disabled`: react-hook-form drops the value of a disabled input. */}
+      <Input id={id} type="number" aria-invalid={Boolean(error)} readOnly={isDisabled} {...props} />
+      <FieldDescription>{hint}</FieldDescription>
+      {error && <FieldError errors={[error]} />}
+    </Field>
+  );
+}
+
 function ToolFields({ control, tools, isDisabled }: { control: FormControl; tools: AgentTool[]; isDisabled: boolean }) {
   const t = useTranslations("agentAdmin");
   const toolText = useTranslations("agentTool");
@@ -209,13 +238,13 @@ function LastUpdate({ overview }: { overview: AgentOverview }) {
 
 export function ConfigurationForm({ overview, canEdit, isSaving, onSave }: ConfigurationFormProps) {
   const t = useTranslations("agentAdmin");
-  const range = { min: overview.min_tool_calls, max: overview.max_tool_calls };
-  const { is_enabled, can_create_drafts, model, max_tool_calls, enabled_tools } = overview.configuration;
+  const toolCallRange = { min: overview.min_tool_calls, max: overview.max_tool_calls };
+  const peopleRange = { min: overview.min_people_per_run, max: overview.max_people_per_run };
+  const { is_enabled, can_create_drafts, model, max_tool_calls, max_people_per_run, enabled_tools } = overview.configuration;
   const { register, handleSubmit, control, formState } = useForm<UpdateAgentConfigurationInput>({
-    resolver: zodResolver(useConfigurationSchema(range.min, range.max)),
-    defaultValues: { is_enabled, can_create_drafts, model, max_tool_calls, enabled_tools },
+    resolver: zodResolver(useConfigurationSchema(toolCallRange, peopleRange)),
+    defaultValues: { is_enabled, can_create_drafts, model, max_tool_calls, max_people_per_run, enabled_tools },
   });
-  const limitError = formState.errors.max_tool_calls;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -224,20 +253,24 @@ export function ConfigurationForm({ overview, canEdit, isSaving, onSave }: Confi
           <BehaviourFields control={control} isDisabled={!canEdit} />
           <div className="grid gap-4 sm:grid-cols-2">
             <ModelField control={control} models={overview.available_models} isDisabled={!canEdit} />
-            <Field data-invalid={Boolean(limitError)} data-disabled={!canEdit}>
-              <FieldLabel htmlFor="max_tool_calls">{t("maxToolCalls")}</FieldLabel>
-              <Input
-                id="max_tool_calls"
-                type="number"
-                placeholder={t("maxToolCallsPlaceholder")}
-                aria-invalid={Boolean(limitError)}
-                // `readOnly`, not `disabled`: react-hook-form drops the value of a disabled input.
-                readOnly={!canEdit}
-                {...register("max_tool_calls", { valueAsNumber: true })}
-              />
-              <FieldDescription>{t("maxToolCallsHint", range)}</FieldDescription>
-              {limitError && <FieldError errors={[limitError]} />}
-            </Field>
+            <NumberField
+              id="max_tool_calls"
+              label={t("maxToolCalls")}
+              hint={t("maxToolCallsHint", toolCallRange)}
+              placeholder={t("maxToolCallsPlaceholder")}
+              error={formState.errors.max_tool_calls}
+              isDisabled={!canEdit}
+              {...register("max_tool_calls", { valueAsNumber: true })}
+            />
+            <NumberField
+              id="max_people_per_run"
+              label={t("maxPeople")}
+              hint={t("maxPeopleHint", peopleRange)}
+              placeholder={t("maxPeoplePlaceholder")}
+              error={formState.errors.max_people_per_run}
+              isDisabled={!canEdit}
+              {...register("max_people_per_run", { valueAsNumber: true })}
+            />
           </div>
           <ToolFields control={control} tools={overview.tools} isDisabled={!canEdit} />
         </FieldGroup>

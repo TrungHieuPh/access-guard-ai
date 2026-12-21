@@ -1,5 +1,6 @@
 // In-browser fake of apps/api. State lives in memory and resets on page reload.
 import { blastRadius, checkSod, entitlementsAfter, explainRisk, planDiff } from "@/lib/mock/engine";
+import { paginate } from "@/lib/mock/paging";
 import { ALERTS, ASSETS, EMPLOYEES, HOLDINGS, JOB_ROLES } from "@/lib/mock/seed";
 import { readSession } from "@/lib/session";
 import type {
@@ -10,6 +11,7 @@ import type {
   DriftAlert,
   Employee,
   Entitlement,
+  RequestBatchResult,
   RequestStatus,
   Role,
   Session,
@@ -172,6 +174,23 @@ async function transition(id: string, change: (request: AccessRequest) => void):
   return clone(request);
 }
 
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const listRuleIds = (request: AccessRequest) => request.dry_run?.sod_violations.map((violation) => violation.rule_id) ?? [];
+
+/** Same rule as the API: each request has its own result, and one that fails does not stop the others. */
+async function runBatch(ids: string[], action: (id: string) => Promise<unknown>): Promise<RequestBatchResult[]> {
+  const results: RequestBatchResult[] = [];
+  for (const id of ids) {
+    try {
+      await action(id);
+      results.push({ request_id: id, is_successful: true, error: null });
+    } catch (error) {
+      results.push({ request_id: id, is_successful: false, error: errorText(error) });
+    }
+  }
+  return results;
+}
+
 export const mockApi: Api = {
   async login(role) {
     await delay(150);
@@ -185,14 +204,14 @@ export const mockApi: Api = {
     return clone(JOB_ROLES);
   },
 
-  async listEmployees() {
+  async listEmployees(query) {
     await delay(100);
-    return clone(employees);
+    return paginate(employees, query, (e) => [e.id, e.full_name, e.email, e.department, e.title]);
   },
 
-  async listRequests() {
+  async listRequests(query) {
     await delay();
-    return clone([...requests].reverse());
+    return paginate([...requests].reverse(), query, (r) => [r.id, r.employee.id, r.employee.full_name, r.employee.email]);
   },
 
   async getRequest(id) {
@@ -260,9 +279,33 @@ export const mockApi: Api = {
       appendLog("ROLLED_BACK", request.id, "Khôi phục quyền về snapshot trước khi thực thi");
     }),
 
-  async listAlerts() {
+  submitRequests: (ids) =>
+    runBatch(ids, async (id) => {
+      const request = findRequest(id).status === "DRAFT" ? await mockApi.runDryRun(id) : findRequest(id);
+      const isBlocked = request.dry_run?.sod_violations.some((violation) => violation.severity === "CRITICAL");
+      if (isBlocked) throw new Error(`Xung đột CRITICAL (${listRuleIds(request).join(", ")}) nên chưa gửi duyệt.`);
+      await mockApi.submitForApproval(id);
+    }),
+
+  approveRequests: (ids) =>
+    runBatch(ids, async (id) => {
+      const ruleIds = listRuleIds(findRequest(id));
+      if (ruleIds.length > 0) throw new Error(`Có cảnh báo SoD (${ruleIds.join(", ")}): cần mở yêu cầu và duyệt riêng.`);
+      await mockApi.approve(id);
+    }),
+
+  async listAlerts(query) {
     await delay();
-    return clone(alerts);
+    const open = alerts.filter((a) => a.status !== "RESOLVED");
+    const openFirst = [...open, ...alerts.filter((a) => a.status === "RESOLVED")];
+    return {
+      ...paginate(openFirst, query, (a) => [a.id, a.employee.id, a.employee.full_name, a.employee.email, a.system, a.detail]),
+      summary: {
+        open_ghost_accounts: open.filter((a) => a.kind === "GHOST_ACCOUNT").length,
+        open_excess_access: open.filter((a) => a.kind === "EXCESS_ACCESS").length,
+        open_critical: open.filter((a) => a.severity === "CRITICAL").length,
+      },
+    };
   },
 
   async remediateAlert(id) {
@@ -295,9 +338,9 @@ export const mockApi: Api = {
     return clone(request);
   },
 
-  async listAuditLogs() {
+  async listAuditLogs(query) {
     await delay();
-    return clone([...logs].reverse());
+    return paginate([...logs].reverse(), query, (l) => [l.id, l.actor, l.actor_role, l.action, l.request_id, l.detail]);
   },
 
   getAgentOverview: rejectBackendOnlyCall,
@@ -315,4 +358,5 @@ export const mockApi: Api = {
   rejectPolicy: rejectBackendOnlyCall,
   listAgentRuns: rejectBackendOnlyCall,
   runAgent: rejectBackendOnlyCall,
+  resolveRunItem: rejectBackendOnlyCall,
 };

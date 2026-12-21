@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Ghost, Radar, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +8,8 @@ import { useTranslations } from "next-intl";
 
 import { EmptyScreen } from "@/components/empty-screen";
 import { PageHeader } from "@/components/page-header";
-import { ErrorAlert, LoadingRows } from "@/components/query-state";
+import { PagedListFrame } from "@/components/paged-list-frame";
+import { ErrorAlert } from "@/components/query-state";
 import { SeverityBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,9 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, 
 import { Spinner } from "@/components/ui/spinner";
 import { api, isNotFoundError } from "@/lib/api";
 import { formatJobRole, SYSTEM_LABEL } from "@/lib/labels";
-import type { DriftAlert } from "@/lib/types";
+import type { DriftAlert, DriftAlertPage } from "@/lib/types";
 import { useFormatDateTime } from "@/lib/use-format-date-time";
+import { usePagedList } from "@/lib/use-paged-list";
 
 const ALERT_KIND_ICON = {
   GHOST_ACCOUNT: Ghost,
@@ -30,7 +32,7 @@ export default function AlertsPage() {
   const t = useTranslations("alerts");
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: alerts, isPending, error } = useQuery({ queryKey: ["alerts"], queryFn: api.listAlerts });
+  const list = usePagedList({ queryKey: "alerts", fetchPage: api.listAlerts });
 
   const remediate = useMutation({
     mutationFn: api.remediateAlert,
@@ -43,33 +45,38 @@ export default function AlertsPage() {
   return (
     <>
       <PageHeader title={t("title")} description={t("description")} />
-      {isPending && <LoadingRows />}
-      {error && <AlertsUnavailable error={error} />}
       {remediate.error && <ErrorAlert title={t("remediateFailed")} error={remediate.error} />}
-      {alerts && alerts.length > 0 && <AlertSummary alerts={alerts} />}
-      {alerts && alerts.length > 0 && (
-        <ItemGroup className="gap-2">
-          {alerts.map((alert) => (
-            <AlertItem
-              key={alert.id}
-              alert={alert}
-              isRemediating={remediate.isPending && remediate.variables === alert.id}
-              isDisabled={remediate.isPending}
-              onRemediate={() => remediate.mutate(alert.id)}
-            />
-          ))}
-        </ItemGroup>
+      {list.page && !list.isEmpty && <AlertSummary summary={list.page.summary} />}
+      {isNotFoundError(list.error) ? (
+        <ScanUnavailable />
+      ) : (
+        <PagedListFrame
+          list={list}
+          searchPlaceholder={t("search")}
+          empty={{ icon: ShieldCheck, title: t("emptyTitle"), description: t("emptyDescription") }}
+        >
+          {(page) => (
+            <ItemGroup className="gap-2">
+              {page.items.map((alert) => (
+                <AlertItem
+                  key={alert.id}
+                  alert={alert}
+                  isRemediating={remediate.isPending && remediate.variables === alert.id}
+                  isDisabled={remediate.isPending}
+                  onRemediate={() => remediate.mutate(alert.id)}
+                />
+              ))}
+            </ItemGroup>
+          )}
+        </PagedListFrame>
       )}
-      {alerts?.length === 0 && <EmptyScreen icon={ShieldCheck} title={t("emptyTitle")} description={t("emptyDescription")} />}
     </>
   );
 }
 
 /** The scan endpoint may not be deployed yet: that is "no data", any other failure is an error. */
-function AlertsUnavailable({ error }: { error: unknown }) {
+function ScanUnavailable() {
   const t = useTranslations("alerts");
-  if (!isNotFoundError(error)) return <ErrorAlert error={error} />;
-
   return (
     <EmptyScreen
       icon={Radar}
@@ -87,13 +94,12 @@ function AlertsUnavailable({ error }: { error: unknown }) {
   );
 }
 
-function AlertSummary({ alerts }: { alerts: DriftAlert[] }) {
+function AlertSummary({ summary }: { summary: DriftAlertPage["summary"] }) {
   const t = useTranslations("alerts.summary");
-  const openAlerts = alerts.filter((alert) => alert.status !== "RESOLVED");
   const figures = [
-    { label: t("openGhost"), value: openAlerts.filter((alert) => alert.kind === "GHOST_ACCOUNT").length },
-    { label: t("openDrift"), value: openAlerts.filter((alert) => alert.kind === "EXCESS_ACCESS").length },
-    { label: t("critical"), value: openAlerts.filter((alert) => alert.severity === "CRITICAL").length },
+    { label: t("openGhost"), value: summary.open_ghost_accounts },
+    { label: t("openDrift"), value: summary.open_excess_access },
+    { label: t("critical"), value: summary.open_critical },
   ];
 
   return (

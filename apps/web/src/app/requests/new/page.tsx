@@ -5,10 +5,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Controller, useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 
+import { EmployeePicker } from "@/components/employee-picker";
 import { PageHeader } from "@/components/page-header";
 import { ErrorAlert } from "@/components/query-state";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -56,11 +57,6 @@ const buildSchema = (t: FormT) =>
 type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 type FormControl = Control<FormValues>;
 
-const describeEmployee = (t: FormT, employee: Employee) => {
-  const values = { name: employee.full_name, email: employee.email };
-  return employee.status === "TERMINATED" ? t("terminatedEmployeeOption", values) : t("employeeOption", values);
-};
-
 function RequestTypeField({ control }: { control: FormControl }) {
   const t = useTranslations("requestForm");
   const typeLabel = useTranslations("requestType");
@@ -91,6 +87,40 @@ function RequestTypeField({ control }: { control: FormControl }) {
   );
 }
 
+function EmployeeField({
+  control,
+  selected,
+  onSelected,
+}: {
+  control: FormControl;
+  selected: Employee | null;
+  onSelected: (employee: Employee) => void;
+}) {
+  const t = useTranslations("requestForm");
+  return (
+    <Controller
+      control={control}
+      name="employee_id"
+      render={({ field, fieldState }) => (
+        <Field data-invalid={fieldState.invalid}>
+          <FieldLabel htmlFor={field.name}>{t("employee")}</FieldLabel>
+          <EmployeePicker
+            id={field.name}
+            selected={selected}
+            isInvalid={fieldState.invalid}
+            onBlur={field.onBlur}
+            onSelect={(employee) => {
+              field.onChange(employee.id);
+              onSelected(employee);
+            }}
+          />
+          {fieldState.error && <FieldError errors={[fieldState.error]} />}
+        </Field>
+      )}
+    />
+  );
+}
+
 function SelectField({
   control,
   name,
@@ -101,7 +131,7 @@ function SelectField({
   onValueChanged,
 }: {
   control: FormControl;
-  name: "employee_id" | "to_department" | "to_title";
+  name: "to_department" | "to_title";
   label: string;
   placeholder: string;
   options: { value: string; label: string }[];
@@ -149,7 +179,7 @@ export default function NewRequestPage() {
   const schema = useMemo(() => buildSchema(t), [t]);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const employees = useQuery({ queryKey: ["employees"], queryFn: api.listEmployees });
+  const [employee, setEmployee] = useState<Employee | null>(null);
   const roles = useQuery({ queryKey: ["roles"], queryFn: api.listRoles });
 
   const { register, handleSubmit, control, setValue, formState } = useForm<FormValues>({
@@ -179,21 +209,18 @@ export default function NewRequestPage() {
     },
   });
 
-  const [type, department, employeeId] = useWatch({ control, name: ["type", "to_department", "employee_id"] });
-  const employee = employees.data?.find((candidate) => candidate.id === employeeId);
-  const employeeOptions = employees.data?.map((item) => ({ value: item.id, label: describeEmployee(t, item) })) ?? [];
+  const [type, department] = useWatch({ control, name: ["type", "to_department"] });
   const departmentOptions = [...new Set(roles.data?.map((role) => role.department))].map((name) => ({ value: name, label: name }));
   const titleOptions =
     roles.data?.filter((role) => role.department === department).map((role) => ({ value: role.title, label: role.title })) ?? [];
   const currentRole = type === "ONBOARDING" || !employee ? "" : `${employee.department} / ${employee.title}`;
   const currentRolePlaceholder = type === "ONBOARDING" ? t("currentRoleNewHire") : t("currentRoleAuto");
-  const lookupError = employees.error ?? roles.error;
 
   return (
     <>
       <PageHeader title={t("title")} description={t("description")} />
 
-      {lookupError && <ErrorAlert title={t("lookupError")} error={lookupError} />}
+      {roles.error && <ErrorAlert title={t("lookupError")} error={roles.error} />}
 
       <Card className="max-w-2xl">
         <form onSubmit={handleSubmit((values) => create.mutate(values))} className="flex flex-col gap-4">
@@ -201,14 +228,7 @@ export default function NewRequestPage() {
             <FieldGroup>
               <RequestTypeField control={control} />
 
-              <SelectField
-                control={control}
-                name="employee_id"
-                label={t("employee")}
-                placeholder={employees.isPending ? tCommon("loadingEllipsis") : t("employeePlaceholder")}
-                options={employeeOptions}
-                isDisabled={employees.isPending}
-              />
+              <EmployeeField control={control} selected={employee} onSelected={setEmployee} />
 
               <Field>
                 <FieldLabel htmlFor="current_role">{t("currentRole")}</FieldLabel>
