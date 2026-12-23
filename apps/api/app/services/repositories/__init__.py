@@ -1,9 +1,11 @@
 """Storage contracts (DIP). Services depend on these Protocols, never on a concrete store.
 
-Today everything is in-memory (in_memory.py) except the policy versions, kept in a file (file_policy.py).
-A SQLAlchemy/PostgreSQL implementation replaces both later without touching the services.
+Two implementations, picked by STORAGE_BACKEND in app/services/storage.py:
+- memory: in_memory.py, with the policy versions in a file (file_policy.py);
+- postgres: the sql package.
 """
 
+from collections.abc import Callable, Sequence
 from typing import Protocol
 
 from app.schemas.account import AccountPermissionSchema
@@ -11,9 +13,11 @@ from app.schemas.agent import AgentConfigurationSchema, AgentRunSchema
 from app.schemas.alert import DriftAlertSchema, DriftAlertSummarySchema
 from app.schemas.page import Page, PageQuery
 from app.schemas.policy import AccessPolicy
+from app.schemas.policy_passage import PolicyPassageSchema
 from app.schemas.policy_version import PolicyVersionSchema
 from app.schemas.request import AccessRequestSchema, AuditLogSchema, EmployeeSchema, JobRoleSchema
 from app.services.commands.base import ExecutionSnapshot
+from app.services.policy.passages import PolicyPassage
 from app.services.rule_engine.blast_radius import ImpactedResource
 
 
@@ -117,14 +121,16 @@ class DriftAlertRepository(Protocol):
     async def summarise_open(self) -> DriftAlertSummarySchema: ...
 
 
+AuditEntryBuilder = Callable[[AuditLogSchema | None, int], AuditLogSchema]
+"""Builds the next entry from the current last one (None when the log is empty) and the next sequence number."""
+
+
 class AuditLogRepository(Protocol):
     """Append-only: there is deliberately no update or delete."""
 
-    async def append(self, entry: AuditLogSchema) -> None: ...
-
-    async def get_last(self) -> AuditLogSchema | None: ...
-
-    async def count(self) -> int: ...
+    async def append_next(self, build_entry: AuditEntryBuilder) -> AuditLogSchema:
+        """Reads the tail and appends in one atomic step, so concurrent writers never chain onto the same entry."""
+        ...
 
     async def list_page(self, query: PageQuery) -> Page[AuditLogSchema]:
         """Newest first."""
@@ -150,4 +156,26 @@ class AgentRunRepository(Protocol):
 
     async def list_page(self, query: PageQuery, *, actor_id: str | None = None) -> Page[AgentRunSchema]:
         """Newest first. `actor_id` keeps only the runs that person started."""
+        ...
+
+
+class PolicyPassageIndex(Protocol):
+    """The policy documents cut into passages, with one vector each when embeddings are available."""
+
+    async def get_fingerprint(self) -> str | None:
+        """What the stored passages were built from; None while the index is empty."""
+        ...
+
+    async def replace(
+        self, fingerprint: str, passages: Sequence[PolicyPassage], embeddings: Sequence[Sequence[float]] | None
+    ) -> None:
+        """All or nothing. `embeddings`, when given, holds one vector per passage, in the same order."""
+        ...
+
+    async def search_by_embedding(self, embedding: Sequence[float], limit: int) -> list[PolicyPassageSchema]:
+        """Closest first, by cosine similarity. Empty when the passages were stored without vectors."""
+        ...
+
+    async def search_by_keyword(self, query: str, limit: int) -> list[PolicyPassageSchema]:
+        """Most query words first; accents and case ignored. Passages sharing no word are left out."""
         ...

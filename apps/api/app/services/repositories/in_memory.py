@@ -1,21 +1,38 @@
 """In-memory repositories for the demo. State resets when the API process restarts."""
 
-from collections.abc import Mapping
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
-from app.core.enums import DriftKind, Severity
-from app.core.exceptions import NotFoundError
+from app.core.enums import DriftKind, PolicySearchMethod, Severity
+from app.core.identifiers import (
+    FIRST_ALERT_NUMBER,
+    FIRST_REQUEST_NUMBER,
+    FIRST_RUN_NUMBER,
+    format_alert_id,
+    format_request_id,
+    format_run_id,
+)
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.agent import AgentConfigurationSchema, AgentRunSchema
 from app.schemas.alert import DriftAlertSchema, DriftAlertSummarySchema
 from app.schemas.page import Page, PageQuery
+from app.schemas.policy_passage import PolicyPassageSchema
 from app.schemas.request import AccessRequestSchema, AuditLogSchema, EmployeeSchema, JobRoleSchema
 from app.services.commands.base import ExecutionSnapshot
-from app.services.repositories import ActivePolicySource
+from app.services.policy.keyword_match import build_passage_search_key, score_keyword_match, to_query_words
+from app.services.policy.passages import PolicyPassage
+from app.services.repositories import ActivePolicySource, AuditEntryBuilder
+from app.services.repositories.not_found import (
+    alert_not_found,
+    employee_not_found,
+    request_not_found,
+    run_not_found,
+    snapshot_not_found,
+)
 from app.services.repositories.paging import IndexedRow, index_row, paginate
+from app.services.repositories.role_baselines import RoleBaselineLookup
 from app.services.rule_engine.blast_radius import ImpactedResource
-
-FIRST_REQUEST_NUMBER = 1001
-FIRST_ALERT_NUMBER = 1
 
 
 def _index_employee(employee: EmployeeSchema) -> IndexedRow[EmployeeSchema]:
@@ -32,7 +49,7 @@ class InMemoryDirectoryRepository:
         owned_assets: Mapping[str, list[ImpactedResource]],
     ) -> None:
         self._employees = {employee.id: _index_employee(employee) for employee in employees}
-        self._policy_source = policy_source
+        self._role_baselines = RoleBaselineLookup(policy_source)
         self._owned_assets = dict(owned_assets)
 
     async def list_employees(self) -> list[EmployeeSchema]:
@@ -44,25 +61,17 @@ class InMemoryDirectoryRepository:
     async def get_employee(self, employee_id: str) -> EmployeeSchema:
         indexed = self._employees.get(employee_id)
         if indexed is None:
-            raise NotFoundError(f"Không tìm thấy nhân sự {employee_id}")
+            raise employee_not_found(employee_id)
         return indexed.row.model_copy()
 
     async def save_employee(self, employee: EmployeeSchema) -> None:
         self._employees[employee.id] = _index_employee(employee)
 
     async def list_job_roles(self) -> list[JobRoleSchema]:
-        baselines = self._policy_source.get_active_policy().role_baselines
-        return [baseline.job_role for baseline in baselines if baseline.is_enabled]
+        return self._role_baselines.list_job_roles()
 
     async def get_role_baseline(self, job_role: JobRoleSchema) -> frozenset[AccountPermissionSchema]:
-        baseline = self._policy_source.get_active_policy().permissions_by_role().get(job_role)
-        if baseline is None:
-            message = f"Không có baseline quyền cho vai trò {job_role.department}/{job_role.title}."
-            same_title = [role for role in await self.list_job_roles() if role.title == job_role.title]
-            if same_title:
-                message += f" Chức danh này thuộc phòng ban: {', '.join(role.department for role in same_title)}."
-            raise NotFoundError(message)
-        return baseline
+        return self._role_baselines.get_role_baseline(job_role)
 
     async def list_owned_assets(self, employee_id: str) -> list[ImpactedResource]:
         return list(self._owned_assets.get(employee_id, []))
@@ -74,7 +83,7 @@ class InMemoryAccessRequestRepository:
         self._next_number = FIRST_REQUEST_NUMBER
 
     async def next_request_id(self) -> str:
-        request_id = f"REQ-{self._next_number}"
+        request_id = format_request_id(self._next_number)
         self._next_number += 1
         return request_id
 
@@ -87,7 +96,7 @@ class InMemoryAccessRequestRepository:
     async def get(self, request_id: str) -> AccessRequestSchema:
         indexed = self._requests.get(request_id)
         if indexed is None:
-            raise NotFoundError(f"Không tìm thấy yêu cầu {request_id}")
+            raise request_not_found(request_id)
         return indexed.row.model_copy(deep=True)
 
     async def list_page(self, query: PageQuery) -> Page[AccessRequestSchema]:
@@ -104,7 +113,7 @@ class InMemorySnapshotRepository:
     async def get(self, request_id: str) -> ExecutionSnapshot:
         snapshot = self._snapshots.get(request_id)
         if snapshot is None:
-            raise NotFoundError(f"Không có snapshot để rollback yêu cầu {request_id}")
+            raise snapshot_not_found(request_id)
         return snapshot
 
 
@@ -115,7 +124,7 @@ class InMemoryDriftAlertRepository:
         self._next_number = FIRST_ALERT_NUMBER
 
     async def next_alert_id(self) -> str:
-        alert_id = f"ALT-{self._next_number:02d}"
+        alert_id = format_alert_id(self._next_number)
         self._next_number += 1
         return alert_id
 
@@ -136,7 +145,7 @@ class InMemoryDriftAlertRepository:
     async def get(self, alert_id: str) -> DriftAlertSchema:
         indexed = self._alerts.get(alert_id)
         if indexed is None:
-            raise NotFoundError(f"Không tìm thấy cảnh báo {alert_id}")
+            raise alert_not_found(alert_id)
         return indexed.row.model_copy(deep=True)
 
     async def list_open(self) -> list[DriftAlertSchema]:
@@ -161,16 +170,13 @@ class InMemoryAuditLogRepository:
     def __init__(self) -> None:
         self._entries: list[IndexedRow[AuditLogSchema]] = []
 
-    async def append(self, entry: AuditLogSchema) -> None:
+    async def append_next(self, build_entry: AuditEntryBuilder) -> AuditLogSchema:
+        # No await between reading the tail and appending: atomic within the event loop.
+        entry = build_entry(self._entries[-1].row if self._entries else None, len(self._entries) + 1)
         self._entries.append(
             index_row(entry, entry.id, entry.actor, entry.actor_role, entry.action, entry.request_id, entry.detail)
         )
-
-    async def get_last(self) -> AuditLogSchema | None:
-        return self._entries[-1].row if self._entries else None
-
-    async def count(self) -> int:
-        return len(self._entries)
+        return entry
 
     async def list_page(self, query: PageQuery) -> Page[AuditLogSchema]:
         return paginate(reversed(self._entries), query)
@@ -192,7 +198,7 @@ class InMemoryAgentRunRepository:
         self._runs: dict[str, IndexedRow[AgentRunSchema]] = {}
 
     async def next_run_id(self) -> str:
-        return f"RUN-{len(self._runs) + 1:04d}"
+        return format_run_id(FIRST_RUN_NUMBER + len(self._runs))
 
     async def save(self, run: AgentRunSchema) -> None:
         request_ids = [item.request_id for item in run.items]
@@ -201,7 +207,7 @@ class InMemoryAgentRunRepository:
     async def get(self, run_id: str) -> AgentRunSchema:
         indexed = self._runs.get(run_id)
         if indexed is None:
-            raise NotFoundError(f"Không tìm thấy lượt chạy {run_id}")
+            raise run_not_found(run_id)
         return indexed.row
 
     async def list_page(self, query: PageQuery, *, actor_id: str | None = None) -> Page[AgentRunSchema]:
@@ -209,3 +215,55 @@ class InMemoryAgentRunRepository:
             run for run in reversed(self._runs.values()) if actor_id is None or run.row.created_by_id == actor_id
         )
         return paginate(visible, query)
+
+
+def cosine_similarity(first: Sequence[float], second: Sequence[float]) -> float:
+    norms = math.hypot(*first) * math.hypot(*second)
+    return math.fsum(a * b for a, b in zip(first, second, strict=True)) / norms if norms else 0.0
+
+
+@dataclass(frozen=True)
+class _IndexedPassage:
+    passage: PolicyPassage
+    search_key: str
+    embedding: Sequence[float] | None
+
+
+def _to_result(passage: PolicyPassage, score: float, method: PolicySearchMethod) -> PolicyPassageSchema:
+    return PolicyPassageSchema(
+        document=passage.document, heading=passage.heading, content=passage.content, score=score, method=method
+    )
+
+
+class InMemoryPolicyPassageIndex:
+    def __init__(self) -> None:
+        self._fingerprint: str | None = None
+        self._passages: list[_IndexedPassage] = []
+
+    async def get_fingerprint(self) -> str | None:
+        return self._fingerprint
+
+    async def replace(
+        self, fingerprint: str, passages: Sequence[PolicyPassage], embeddings: Sequence[Sequence[float]] | None
+    ) -> None:
+        vectors = list(embeddings) if embeddings is not None else [None] * len(passages)
+        self._passages = [
+            _IndexedPassage(passage, build_passage_search_key(passage), vector)
+            for passage, vector in zip(passages, vectors, strict=True)
+        ]
+        self._fingerprint = fingerprint
+
+    async def search_by_embedding(self, embedding: Sequence[float], limit: int) -> list[PolicyPassageSchema]:
+        scored = [
+            (cosine_similarity(embedding, item.embedding), item.passage)
+            for item in self._passages
+            if item.embedding is not None
+        ]
+        scored.sort(key=lambda pair: pair[0], reverse=True)
+        return [_to_result(passage, score, PolicySearchMethod.EMBEDDING) for score, passage in scored[:limit]]
+
+    async def search_by_keyword(self, query: str, limit: int) -> list[PolicyPassageSchema]:
+        words = to_query_words(query)
+        scored = [(score_keyword_match(item.search_key, words), item.passage) for item in self._passages]
+        matched = sorted((pair for pair in scored if pair[0] > 0), key=lambda pair: pair[0], reverse=True)
+        return [_to_result(passage, score, PolicySearchMethod.KEYWORD) for score, passage in matched[:limit]]

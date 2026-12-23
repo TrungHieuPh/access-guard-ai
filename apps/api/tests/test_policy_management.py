@@ -7,9 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import ServiceContainer, build_service_container, get_service_container
-from app.core.config import Settings
 from app.core.enums import (
     AuditAction,
+    EmployeeStatus,
     PolicyChangeKind,
     PolicyDocument,
     PolicyEvent,
@@ -32,15 +32,17 @@ from app.main import app
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.policy import AccessPolicy, HighRiskEntitlement, PermissionMatcher, RoleBaseline, SodRule
 from app.schemas.policy_version import PolicyVersionSchema
-from app.schemas.request import AccessRequestSchema, CreateRequestInput
+from app.schemas.request import AccessRequestSchema, CreateRequestInput, EmployeeSchema
 from app.services.ai.risk_explainer import TemplateRiskExplainer
 from app.services.policy.documents import read_policy_document
 from app.services.policy.state_machine import next_policy_status
 from app.services.policy_catalog import get_seed_policy
 from app.services.repositories.file_policy import POLICY_STORE_FILE, FilePolicyVersionRepository
 from app.services.rule_engine.policy_changes import compare_policies, merge_restored_policy
-from app.services.seed import HOLDINGS, SOFTWARE_ENGINEER
+from app.services.rule_engine.policy_impact import assess_policy_impact
+from app.services.seed import EMPLOYEES, HOLDINGS, ROLE_BASELINES, SOFTWARE_ENGINEER
 from tests.helpers import EVERYTHING
+from tests.postgres import build_test_settings
 
 OTHER_IT_ADMIN = Actor(user_id="U-IT-02", name="IT Admin 2", role=Role.IT_ADMIN)
 NOTE = "Theo yêu cầu kiểm toán"
@@ -177,6 +179,79 @@ def test_a_rule_with_two_identical_sides_is_refused() -> None:
     rule = _engineer_rule().model_dump()
     with pytest.raises(ValueError, match="could never apply"):
         SodRule.model_validate({**rule, "second": rule["first"]})
+
+
+_LEGAL_MOVES: dict[tuple[PolicyVersionStatus, PolicyEvent], PolicyVersionStatus] = {
+    (PolicyVersionStatus.DRAFT, PolicyEvent.EDIT): PolicyVersionStatus.DRAFT,
+    (PolicyVersionStatus.DRAFT, PolicyEvent.SUBMIT): PolicyVersionStatus.PENDING_APPROVAL,
+    (PolicyVersionStatus.DRAFT, PolicyEvent.DISCARD): PolicyVersionStatus.DISCARDED,
+    (PolicyVersionStatus.PENDING_APPROVAL, PolicyEvent.WITHDRAW): PolicyVersionStatus.DRAFT,
+    (PolicyVersionStatus.PENDING_APPROVAL, PolicyEvent.APPROVE): PolicyVersionStatus.ACTIVE,
+    (PolicyVersionStatus.PENDING_APPROVAL, PolicyEvent.REJECT): PolicyVersionStatus.REJECTED,
+    (PolicyVersionStatus.ACTIVE, PolicyEvent.SUPERSEDE): PolicyVersionStatus.SUPERSEDED,
+}
+
+
+@pytest.mark.parametrize("status", list(PolicyVersionStatus))
+@pytest.mark.parametrize("event", list(PolicyEvent))
+def test_every_status_and_event_pair_follows_the_workflow(status: PolicyVersionStatus, event: PolicyEvent) -> None:
+    expected = _LEGAL_MOVES.get((status, event))
+    if expected is None:
+        with pytest.raises(InvalidStateTransitionError):
+            next_policy_status(status, event)
+    else:
+        assert next_policy_status(status, event) is expected
+
+
+def _engineers(*employee_ids: str, terminated: tuple[str, ...] = ()) -> list[EmployeeSchema]:
+    people = [e for e in EMPLOYEES if e.id in employee_ids]
+    return [e.model_copy(update={"status": EmployeeStatus.TERMINATED}) if e.id in terminated else e for e in people]
+
+
+def test_impact_of_a_new_rule_skips_people_who_have_left(stricter_policy: AccessPolicy) -> None:
+    employees = _engineers("E003", "E006", terminated=("E006",))
+    baseline = ROLE_BASELINES[SOFTWARE_ENGINEER]
+    holdings = {"E003": baseline, "E006": baseline}
+
+    impact = assess_policy_impact(get_seed_policy(), stricter_policy, employees, holdings, compared_with=1)
+
+    assert [(item.employee_id, item.rule_id) for item in impact.new_violations] == [("E003", "SOD-900")]
+    assert impact.resolved_violations == []
+    assert SOFTWARE_ENGINEER in [conflict.job_role for conflict in impact.baseline_conflicts]
+    assert {(c.rule_id, c.severity) for c in impact.baseline_conflicts} == {("SOD-900", Severity.CRITICAL)}
+
+
+def test_impact_of_dropping_a_rule_lists_what_it_resolves(stricter_policy: AccessPolicy) -> None:
+    employees = _engineers("E003")
+    holdings = {"E003": ROLE_BASELINES[SOFTWARE_ENGINEER]}
+
+    impact = assess_policy_impact(stricter_policy, get_seed_policy(), employees, holdings, compared_with=2)
+
+    assert [(item.employee_id, item.rule_id) for item in impact.resolved_violations] == [("E003", "SOD-900")]
+    assert impact.new_violations == []
+    assert impact.baseline_conflicts == []
+
+
+def test_impact_reports_drift_that_changes_severity() -> None:
+    seed = get_seed_policy()
+    relaxed = seed.model_copy(
+        update={
+            "high_risk_entitlements": tuple(
+                item.model_copy(update={"is_enabled": False}) for item in seed.high_risk_entitlements
+            )
+        }
+    )
+    github_admin = AccountPermissionSchema(
+        system=SystemType.GITHUB, resource="acme/payments-service", permission="Admin"
+    )
+    holdings = {"E003": ROLE_BASELINES[SOFTWARE_ENGINEER] | {github_admin}}
+
+    impact = assess_policy_impact(seed, relaxed, _engineers("E003"), holdings, compared_with=1)
+
+    assert [(f.employee_id, f.system, f.severity) for f in impact.changed_findings] == [
+        ("E003", SystemType.GITHUB, Severity.MEDIUM)
+    ]
+    assert (impact.new_findings, impact.resolved_findings) == ([], [])
 
 
 # ---- workflow ------------------------------------------------------------------------------
@@ -374,10 +449,11 @@ async def test_approved_rules_survive_a_restart(
 ) -> None:
     await _put_in_force(container, stricter_policy, it_admin, hr_manager)
 
-    settings = Settings(openai_api_key=None, policy_store_dir=tmp_path)
-    restarted = build_service_container(TemplateRiskExplainer(), settings)
+    restarted = build_service_container(TemplateRiskExplainer(), build_test_settings(tmp_path))
+    await restarted.start()
 
     active = (await restarted.policy.get_overview(actor=it_admin)).active
+    await restarted.stop()
     assert active.number == 2
     assert active.policy.sod_rules[-1].rule_id == "SOD-900"
 

@@ -347,7 +347,9 @@
     "ownedAssets": "Tài nguyên đang sở hữu",
     "document": "Tài liệu",
     "content": "Nội dung",
-    "error": "Bước này không thực hiện được"
+    "error": "Bước này không thực hiện được",
+    "query": "Câu hỏi",
+    "noPassage": "Không tìm thấy đoạn chính sách nào"
   },
   "agentTool": {
     "find_employee": {
@@ -373,6 +375,10 @@
     "read_policy": {
       "name": "Đọc chính sách",
       "description": "Đọc tài liệu SoD, phân quyền và offboarding."
+    },
+    "search_policy": {
+      "name": "Tìm trong chính sách",
+      "description": "Tìm các đoạn chính sách liên quan tới một câu hỏi."
     }
   },
   "agentAdmin": {

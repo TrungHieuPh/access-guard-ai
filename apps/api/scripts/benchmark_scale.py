@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.api.deps import build_service_container, get_service_container
 from app.core.config import Settings
-from app.core.enums import EmployeeStatus, Role, SystemType
+from app.core.enums import EmployeeStatus, Role, StorageBackend, SystemType
 from app.main import app
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.request import EmployeeSchema
@@ -120,7 +120,7 @@ def _measure_company(employee_count: int, policy_store_dir: Path) -> None:
     company = generate_company(employee_count)
     active = [employee for employee in company.employees if employee.status is EmployeeStatus.ACTIVE]
     # No API key: neither the explainer nor the agent may leave this machine.
-    settings = Settings(openai_api_key=None, policy_store_dir=policy_store_dir)
+    settings = Settings(openai_api_key=None, policy_store_dir=policy_store_dir, storage_backend=StorageBackend.MEMORY)
     container = build_service_container(TemplateRiskExplainer(), settings, company)
     _report("Full drift scan", _time_call(lambda: asyncio.run(container.facade.scan_drift())))
 

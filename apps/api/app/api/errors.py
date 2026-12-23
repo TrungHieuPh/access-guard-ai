@@ -14,7 +14,8 @@ from app.core.exceptions import (
     StaleRevisionError,
 )
 
-_STATUS_BY_ERROR: dict[type[DomainError], int] = {
+# Keyed by the exact class; the handler receives any Exception, so the key type is the wider one.
+_STATUS_BY_ERROR: dict[type[Exception], int] = {
     NotFoundError: 404,
     PermissionDeniedError: 403,
     InvalidStateTransitionError: 409,
