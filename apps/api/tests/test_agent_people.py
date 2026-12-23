@@ -176,7 +176,9 @@ async def test_too_many_people_are_refused_as_a_whole(
 ) -> None:
     configuration = (await container.agent.get_overview()).configuration
     changes = configuration.model_dump(exclude={"updated_by", "updated_at"}) | {"max_people_per_run": 2}
-    await container.agent.update_configuration(changes=UpdateAgentConfigurationInput(**changes), actor=it_admin)
+    await container.agent.update_configuration(
+        changes=UpdateAgentConfigurationInput.model_validate(changes), actor=it_admin
+    )
 
     run = await container.agent.run("E001, E002, E003 nghỉ việc", actor=hr_manager)
 

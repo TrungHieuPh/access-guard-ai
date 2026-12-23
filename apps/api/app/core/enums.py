@@ -114,6 +114,7 @@ class AgentToolName(StrEnum):
     GET_EMPLOYEE_ACCESS = "get_employee_access"
     GET_ROLE_BASELINE = "get_role_baseline"
     READ_POLICY = "read_policy"
+    SEARCH_POLICY = "search_policy"
 
 
 class AgentEngine(StrEnum):
@@ -183,3 +184,17 @@ class PolicyDocument(StrEnum):
     SOD_RULES = "sod-rules.md"
     ROLE_ACCESS = "role-access.md"
     OFFBOARDING_CHECKLIST = "offboarding-checklist.md"
+
+
+class PolicySearchMethod(StrEnum):
+    """How a policy passage was found: by meaning (pgvector) or, without embeddings, by the words it contains."""
+
+    EMBEDDING = "EMBEDDING"
+    KEYWORD = "KEYWORD"
+
+
+class StorageBackend(StrEnum):
+    """Where the API keeps its data. MEMORY resets on restart and suits tests and quick demos."""
+
+    MEMORY = "memory"
+    POSTGRES = "postgres"

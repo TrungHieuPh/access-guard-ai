@@ -3,12 +3,14 @@
 The explainer only describes risk. It never decides a conflict, computes a diff or calls a state-mutating command.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
 from app.core.enums import ImpactKind, RequestType
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.explanation import AiExplanationSchema
+from app.schemas.policy_passage import PolicyPassageSchema
 from app.services.labels import SYSTEM_LABELS
 from app.services.rule_engine.blast_radius import ImpactedResource
 from app.services.rule_engine.sod import SodViolation
@@ -38,20 +40,31 @@ class RiskSubject:
 
 class RiskExplainer(Protocol):
     async def explain_risk(
-        self, subject: RiskSubject, violations: list[SodViolation], impact: list[ImpactedResource]
-    ) -> AiExplanationSchema | None: ...
+        self,
+        subject: RiskSubject,
+        violations: list[SodViolation],
+        impact: list[ImpactedResource],
+        policy_passages: Sequence[PolicyPassageSchema] = (),
+    ) -> AiExplanationSchema | None:
+        """`policy_passages`: the policy text retrieved for these findings, to ground the wording; may be empty."""
+        ...
 
 
 def describe_permission(permission: AccountPermissionSchema) -> str:
     return f"{SYSTEM_LABELS[permission.system]} · {permission.resource}: {permission.permission}"
 
 
-def build_citations(violations: list[SodViolation], impact: list[ImpactedResource]) -> list[str]:
-    """Citations come from the rule engine's findings, never from the LLM, so they cannot be invented."""
+def build_citations(
+    violations: list[SodViolation],
+    impact: list[ImpactedResource],
+    policy_passages: Sequence[PolicyPassageSchema] = (),
+) -> list[str]:
+    """Citations come from the rule engine's findings and the retrieved passages, never from the LLM."""
     citations = [f"{SOD_POLICY_FILE} § {violation.rule_id}" for violation in violations]
     if impact:
         citations.append(BLAST_RADIUS_CITATION)
-    return citations
+    citations += [passage.citation for passage in policy_passages]
+    return list(dict.fromkeys(citations))
 
 
 def build_handover_recommendations(impact: list[ImpactedResource]) -> list[str]:
@@ -59,10 +72,17 @@ def build_handover_recommendations(impact: list[ImpactedResource]) -> list[str]:
 
 
 class TemplateRiskExplainer:
-    """Deterministic wording built from the policy texts. Used when no LLM is configured, and as LLM fallback."""
+    """Deterministic wording built from the policy texts. Used when no LLM is configured, and as LLM fallback.
+
+    Its sentences come from the rules themselves, so it has no use for retrieved passages.
+    """
 
     async def explain_risk(
-        self, subject: RiskSubject, violations: list[SodViolation], impact: list[ImpactedResource]
+        self,
+        subject: RiskSubject,
+        violations: list[SodViolation],
+        impact: list[ImpactedResource],
+        policy_passages: Sequence[PolicyPassageSchema] = (),
     ) -> AiExplanationSchema | None:
         if not violations and not impact:
             return None

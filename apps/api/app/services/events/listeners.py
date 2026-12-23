@@ -1,3 +1,4 @@
+from app.schemas.request import AuditLogSchema
 from app.services.events.audit_chain import GENESIS_HASH, build_audit_log
 from app.services.events.publisher import DomainEvent, EventType
 from app.services.repositories import AuditLogRepository
@@ -21,10 +22,11 @@ class AuditLogListener:
     async def handle(self, event: DomainEvent) -> None:
         if event.event_type not in _AUDITED_EVENT_TYPES:
             return
-        last_entry = await self._audit_logs.get_last()
-        previous_hash = last_entry.hash if last_entry else GENESIS_HASH
-        sequence = await self._audit_logs.count() + 1
-        await self._audit_logs.append(build_audit_log(event, sequence, previous_hash))
+
+        def build_entry(last_entry: AuditLogSchema | None, sequence: int) -> AuditLogSchema:
+            return build_audit_log(event, sequence, last_entry.hash if last_entry else GENESIS_HASH)
+
+        await self._audit_logs.append_next(build_entry)
 
 
 class DashboardAlertListener:

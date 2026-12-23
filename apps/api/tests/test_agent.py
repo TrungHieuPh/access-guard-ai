@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 
 import pytest
 from fastapi.testclient import TestClient
@@ -166,14 +166,14 @@ async def test_message_without_anyone_asks_about_the_whole_message(
 class ScriptedModel:
     """Replays tool calls and remembers what it was shown."""
 
-    def __init__(self, *turns: list[tuple[str, dict[str, object]]]) -> None:
+    def __init__(self, *turns: Sequence[tuple[str, Mapping[str, object]]]) -> None:
         self._turns = list(turns)
         self.seen: list[BaseMessage] = []
 
     async def ainvoke(self, messages: list[BaseMessage]) -> BaseMessage:
         self.seen = messages
         turn = self._turns.pop(0) if len(self._turns) > 1 else self._turns[0]
-        calls = [{"name": name, "args": args, "id": f"call-{i}"} for i, (name, args) in enumerate(turn)]
+        calls = [{"name": name, "args": dict(args), "id": f"call-{i}"} for i, (name, args) in enumerate(turn)]
         return AIMessage("", tool_calls=calls)
 
 
@@ -398,7 +398,9 @@ async def test_steps_keep_structured_results_for_the_screen(container: ServiceCo
             "status": "ACTIVE",
         }
     ]
-    assert isinstance(simulated.output, dict) and len(simulated.output["diff"]) == len(HOLDINGS["E003"])
+    assert isinstance(simulated.output, dict)
+    diff = simulated.output["diff"]
+    assert isinstance(diff, list) and len(diff) == len(HOLDINGS["E003"])
     assert not failed.is_successful and isinstance(failed.output, str) and "E999" in failed.output
 
 

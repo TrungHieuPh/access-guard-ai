@@ -28,7 +28,12 @@ async def _open_alert_employee_ids(container: ServiceContainer) -> set[str]:
 
 def test_resolved_record_per_request_type() -> None:
     employee = EmployeeSchema(
-        id="E1", full_name="A", email="a@x.vn", department="Engineering", title="Tech Lead", status="TERMINATED"
+        id="E1",
+        full_name="A",
+        email="a@x.vn",
+        department="Engineering",
+        title="Tech Lead",
+        status=EmployeeStatus.TERMINATED,
     )
 
     rehired = resolve_employee_after_execution(employee, RequestType.ONBOARDING, SOFTWARE_ENGINEER)

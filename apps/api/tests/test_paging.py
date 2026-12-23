@@ -8,7 +8,15 @@ from fastapi.testclient import TestClient
 
 from app.api.deps import ServiceContainer, build_service_container, get_service_container
 from app.core.config import Settings
-from app.core.enums import AgentOutcome, ClarificationCode, RequestType, Role, SystemType
+from app.core.enums import (
+    AgentOutcome,
+    ClarificationCode,
+    EmployeeStatus,
+    RequestType,
+    Role,
+    StorageBackend,
+    SystemType,
+)
 from app.core.security import Actor
 from app.main import app
 from app.schemas.account import AccountPermissionSchema
@@ -32,7 +40,7 @@ def _person(number: int, full_name: str) -> EmployeeSchema:
         email=f"n{number}@example.com",
         department="Engineering",
         title="Software Engineer",
-        status="ACTIVE",
+        status=EmployeeStatus.ACTIVE,
     )
 
 
@@ -170,7 +178,8 @@ async def test_the_agent_asks_with_a_short_list_when_many_people_share_a_name(
 ) -> None:
     namesakes = [_person(number, "Trần Văn Bình") for number in range(MAX_EMPLOYEE_MATCHES + 5)]
     company = CompanyData([*EMPLOYEES, *namesakes], HOLDINGS, OWNED_ASSETS)
-    settings = Settings(openai_api_key=None, policy_store_dir=tmp_path)
+    # Its own generated company: only the in-memory store takes one, whatever TEST_DATABASE_URL says.
+    settings = Settings(openai_api_key=None, policy_store_dir=tmp_path, storage_backend=StorageBackend.MEMORY)
     container = build_service_container(TemplateRiskExplainer(), settings, company)
 
     run = await container.agent.run("Trần Văn Bình nghỉ việc", actor=hr_manager)

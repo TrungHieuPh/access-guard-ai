@@ -1,7 +1,6 @@
-"""Policy documents for the AI layer.
+"""Policy documents for the AI layer, as written in apps/api/policies.
 
-Today the two short policies are passed whole into the prompt (read_policy_text).
-load_policies (chunk + embed into pgvector for RAG) is the next step once Postgres is in place.
+The search over them (passages + pgvector) lives in services/policy/search.py.
 """
 
 from functools import lru_cache
@@ -13,7 +12,3 @@ POLICIES_DIR = Path(__file__).resolve().parents[3] / "policies"
 @lru_cache
 def read_policy_text(file_name: str) -> str:
     return (POLICIES_DIR / file_name).read_text(encoding="utf-8")
-
-
-async def load_policies() -> int:
-    raise NotImplementedError

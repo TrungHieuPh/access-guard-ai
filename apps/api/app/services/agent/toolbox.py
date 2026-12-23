@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from time import perf_counter
 from typing import Any, Protocol
 
-from pydantic import BaseModel, JsonValue, ValidationError
+from pydantic import BaseModel, Field, JsonValue, ValidationError
 from pydantic_core import to_jsonable_python
 
 from app.core.enums import AgentToolName, PolicyDocument
@@ -22,11 +22,13 @@ from app.schemas.agent import (
     JobRoleOptionSchema,
 )
 from app.schemas.job_role import JobRoleSchema
+from app.schemas.policy_passage import PolicyPassageSchema
 from app.schemas.request import CreateRequestInput, DryRunResultSchema, EmployeeSchema
 from app.services.agent.mentions import clean_message, find_mentions, find_tags
 from app.services.agent.person_tasks import PersonTask, split_by_person
 from app.services.agent.text_matching import match_employees, split_words
 from app.services.policy.documents import read_policy_document
+from app.services.policy.search import DEFAULT_PASSAGE_LIMIT, MAX_QUERY_LENGTH, PolicySearch
 from app.services.repositories import ActivePolicySource, DirectoryReader
 
 MAX_EMPLOYEE_MATCHES = 20
@@ -53,6 +55,10 @@ class ReadPolicyArgs(BaseModel):
     document: PolicyDocument
 
 
+class SearchPolicyArgs(BaseModel):
+    query: str = Field(min_length=1, max_length=MAX_QUERY_LENGTH)
+
+
 class NoArgs(BaseModel):
     pass
 
@@ -74,16 +80,19 @@ class AgentToolbox:
         policy_source: ActivePolicySource,
         access: AccessInspector,
         enabled_tools: Collection[AgentToolName],
+        policy_search: PolicySearch | None = None,
     ) -> None:
+        """Without a policy search, `search_policy` is not offered even when enabled."""
         self._directory = directory
         self._policy_source = policy_source
         self._access = access
+        self._policy_search = policy_search
         available = self._build_tools()
         self.tools = {name: tool for name, tool in available.items() if name in REQUIRED_TOOLS | set(enabled_tools)}
         self.steps: list[AgentStepSchema] = []
 
     def _build_tools(self) -> dict[AgentToolName, AgentTool]:
-        return {
+        tools = {
             AgentToolName.FIND_EMPLOYEE: AgentTool(
                 "Tìm nhân viên theo mã, email, họ tên hoặc tên gọi. "
                 f"Trả về tối đa {MAX_EMPLOYEE_MATCHES} ứng viên; nếu có nhiều người trùng, hãy hỏi mã hoặc email.",
@@ -111,6 +120,13 @@ class AgentToolbox:
                 "Đọc toàn văn một chính sách cấp quyền.", ReadPolicyArgs, self._read_policy
             ),
         }
+        if self._policy_search is not None:
+            tools[AgentToolName.SEARCH_POLICY] = AgentTool(
+                "Tìm các đoạn chính sách liên quan tới một câu hỏi (luật SoD, quyền theo vai trò, checklist).",
+                SearchPolicyArgs,
+                self._search_policy,
+            )
+        return tools
 
     # ---- calling -------------------------------------------------------------
     async def call(self, name: AgentToolName, arguments: Mapping[str, object]) -> Any:
@@ -211,3 +227,8 @@ class AgentToolbox:
 
     async def _read_policy(self, arguments: ReadPolicyArgs) -> str:
         return read_policy_document(arguments.document, self._policy_source.get_active_policy())
+
+    async def _search_policy(self, arguments: SearchPolicyArgs) -> list[PolicyPassageSchema]:
+        if self._policy_search is None:
+            return []
+        return await self._policy_search.search(arguments.query, DEFAULT_PASSAGE_LIMIT)

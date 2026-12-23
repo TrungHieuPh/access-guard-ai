@@ -1,16 +1,23 @@
+import asyncio
 from datetime import UTC, datetime
 
 import pytest
 
+from app.api.deps import ServiceContainer
 from app.core.enums import AlertStatus, DriftKind, RequestType, Severity, SystemType
 from app.core.exceptions import NotFoundError
 from app.schemas.alert import DriftAlertSchema
+from app.services.events.audit_chain import is_audit_chain_intact
+from app.services.events.listeners import AuditLogListener
+from app.services.events.publisher import DomainEvent, EventType
 from app.services.provisioners.base import read_permissions
 from app.services.provisioners.factory import ProvisionerFactory
 from app.services.provisioning_facade import build_remediation_input
 from app.services.repositories.in_memory import InMemoryDriftAlertRepository
 from app.services.seed import EMPLOYEES, HOLDINGS, HR_SPECIALIST, build_seeded_system_store
 from tests.helpers import EVERYTHING
+
+CONCURRENT_APPENDS = 20
 
 
 def _alert(alert_id: str, employee_index: int, kind: DriftKind) -> DriftAlertSchema:
@@ -93,3 +100,18 @@ def test_excess_access_is_remediated_by_reapplying_the_own_baseline() -> None:
     assert remediation.type is RequestType.INTERNAL_TRANSFER
     assert remediation.to_role == HR_SPECIALIST
     assert remediation.handover_keep_old_access is False
+
+
+# ---- AuditLogRepository (the configured backend) ------------------------------
+async def test_concurrent_audit_appends_keep_one_unbroken_chain(container: ServiceContainer) -> None:
+    already_logged = (await container.audit_logs.list_page(EVERYTHING)).total
+    listener = AuditLogListener(container.audit_logs)
+    events = [DomainEvent(EventType.REQUEST_STATUS_CHANGED, None, f"REQ-{n}") for n in range(CONCURRENT_APPENDS)]
+
+    await asyncio.gather(*(listener.handle(event) for event in events))
+
+    page = await container.audit_logs.list_page(EVERYTHING)
+    oldest_first = list(reversed(page.items))
+    assert page.total == already_logged + CONCURRENT_APPENDS
+    assert len({entry.id for entry in oldest_first}) == page.total
+    assert is_audit_chain_intact(oldest_first)

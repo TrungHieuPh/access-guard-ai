@@ -90,7 +90,8 @@ class AskUserArgs(BaseModel):
 
 
 class ToolCallingModel(Protocol):
-    async def ainvoke(self, messages: list[BaseMessage]) -> BaseMessage: ...
+    # Positional-only: LangChain names this parameter `input`.
+    async def ainvoke(self, messages: list[BaseMessage], /) -> BaseMessage: ...
 
 
 ToolModelBuilder = Callable[[list[dict[str, Any]]], ToolCallingModel]
@@ -221,7 +222,10 @@ class _PlannerNodes:
         return {"messages": [reply], "answers": answers, "is_finished": True}
 
     async def act(self, state: PlannerState) -> dict[str, object]:
-        tool_calls = state["messages"][-1].tool_calls
+        last_message = state["messages"][-1]
+        if not isinstance(last_message, AIMessage):
+            raise PlanningFailedError("no tool calls to run")
+        tool_calls = last_message.tool_calls
         must_look_up_first = state["tool_call_count"] == 0 and not self._targets
         answers = dict(state["answers"])
         replies: list[ToolMessage] = []
