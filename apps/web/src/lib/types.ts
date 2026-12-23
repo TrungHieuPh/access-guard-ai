@@ -140,7 +140,8 @@ export type AgentToolName =
   | "simulate_change"
   | "get_employee_access"
   | "get_role_baseline"
-  | "read_policy";
+  | "read_policy"
+  | "search_policy";
 
 export type AgentEngine = "LLM" | "RULE_BASED";
 
@@ -200,7 +201,8 @@ type SuccessfulCall =
   | ToolCall<"simulate_change", CreateRequestInput, DryRunResult>
   | ToolCall<"get_employee_access", { employee_id: string }, EmployeeAccess>
   | ToolCall<"get_role_baseline", JobRole, Entitlement[]>
-  | ToolCall<"read_policy", { document: string }, string>;
+  | ToolCall<"read_policy", { document: string }, string>
+  | ToolCall<"search_policy", { query: string }, PolicyPassage[]>;
 
 interface FailedCall {
   is_successful: false;
@@ -314,6 +316,15 @@ export interface HighRiskEntitlement {
   resource: string | null;
   permission: string | null;
   is_enabled: boolean;
+}
+
+/** A section of a policy document found by the policy search. EMBEDDING: by meaning; KEYWORD: by words. */
+export interface PolicyPassage {
+  document: string;
+  heading: string;
+  content: string;
+  score: number;
+  method: "EMBEDDING" | "KEYWORD";
 }
 
 export interface AccessPolicy {

@@ -165,5 +165,23 @@ export function StepDetail({ step, names }: { step: AgentStep; names: EmployeeNa
           </Labelled>
         </Details>
       );
+    case "search_policy":
+      return (
+        <Details>
+          <Labelled label={t("query")}>{step.arguments.query}</Labelled>
+          {step.output.length === 0 ? (
+            <p className="text-muted-foreground">{t("noPassage")}</p>
+          ) : (
+            step.output.map((passage) => (
+              <Labelled
+                key={`${passage.document}-${passage.heading}`}
+                label={`${passage.document} · ${passage.heading}`}
+              >
+                <div className="max-h-40 overflow-auto whitespace-pre-wrap">{passage.content}</div>
+              </Labelled>
+            ))
+          )}
+        </Details>
+      );
   }
 }
