@@ -44,6 +44,7 @@ from app.services.agent.planner import AgentPlan, AgentPlanner, RuleBasedPlanner
 from app.services.agent.run_items import AgentAccessGateway, RunItemBuilder, answer_item
 from app.services.agent.toolbox import REQUIRED_TOOLS, AgentToolbox
 from app.services.events.publisher import AuditEventPublisher, DomainEvent, EventType
+from app.services.policy.search import PolicySearch
 from app.services.repositories import (
     ActivePolicySource,
     AgentConfigurationRepository,
@@ -100,8 +101,10 @@ class AgentService:
         event_publisher: AuditEventPublisher,
         llm_planner_factory: LlmPlannerFactory | None,
         allowed_models: Sequence[str],
+        policy_search: PolicySearch | None = None,
     ) -> None:
         self.event_publisher = event_publisher
+        self._policy_search = policy_search
         self._directory = directory
         self._policy_source = policy_source
         self._access = access
@@ -193,7 +196,9 @@ class AgentService:
         return await self._create_planner(configuration).plan(message, tasks, toolbox)
 
     def _create_toolbox(self, configuration: AgentConfigurationSchema) -> AgentToolbox:
-        return AgentToolbox(self._directory, self._policy_source, self._access, configuration.enabled_tools)
+        return AgentToolbox(
+            self._directory, self._policy_source, self._access, configuration.enabled_tools, self._policy_search
+        )
 
     def _create_item_builder(
         self, toolbox: AgentToolbox, configuration: AgentConfigurationSchema, actor: Actor

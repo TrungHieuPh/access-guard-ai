@@ -14,10 +14,15 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Run the first drift scan at startup so the audit log and alerts reflect the seeded state."""
+    """Open the stores, then run the first drift scan so the audit log and alerts reflect the current state."""
     build_container = app.dependency_overrides.get(get_service_container, get_service_container)
-    await build_container().facade.scan_drift()
-    yield
+    container = build_container()
+    await container.start()
+    try:
+        await container.facade.scan_drift()
+        yield
+    finally:
+        await container.stop()
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)

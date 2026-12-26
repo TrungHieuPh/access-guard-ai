@@ -68,7 +68,7 @@
 - ProvisionerFactory.create(system_type)
 ### Singleton
 - core/config.py: get_settings() với lru_cache
-- core/database.py: một async engine (chưa dùng)
+- core/database.py: build_engine, một engine cho cả app trong services/storage.py
 ### Builder
 - services/commands/report_builder.py
 - DryRunReportBuilder

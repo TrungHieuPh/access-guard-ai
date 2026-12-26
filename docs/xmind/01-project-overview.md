@@ -62,13 +62,13 @@
 ### Backend apps/api
 - FastAPI, Pydantic v2
 - ProvisioningFacade làm điểm vào nghiệp vụ
-- Kho in-memory sau Protocol
+- Kho lưu trữ sau Protocol: in-memory hoặc PostgreSQL (STORAGE_BACKEND)
 ### Rule Engine
 - sod.py, diff.py, blast_radius.py, role_baseline.py
 ### AI
 - LlmRiskExplainer dùng gpt-4o-mini
 - TemplateRiskExplainer làm bản dự phòng
-- Policy markdown đưa thẳng vào prompt
+- RAG bộ luật: tìm đoạn chính sách liên quan bằng pgvector, không có key thì tìm theo từ
 ### Hệ thống mock
 - Google Workspace
 - GitHub
@@ -82,18 +82,17 @@
 - Audit log chuỗi hash
 - Đăng nhập demo theo vai trò
 - FE nối API thật, phân trang, màn hình trống
-- 30 test pytest pass
+- Agent điều phối LangGraph, bộ luật có phiên bản
+- Giám sát drift và cảnh báo
+- Lưu trữ PostgreSQL hoặc in-memory
+- RAG bộ luật cho giải thích rủi ro và công cụ search_policy của Agent
+- 294 test pytest, 14 test E2E pass
 ### Giới hạn
-- Dữ liệu in-memory, mất khi restart API
-- Màn hình cảnh báo chưa có dữ liệu
+- Chế độ memory mất dữ liệu khi restart; chế độ postgres giữ lại
+- Quyền trên 4 hệ thống mock vẫn in-memory ở cả hai chế độ
 
 ## Phase sau
-### Lưu trữ
-- PostgreSQL, SQLAlchemy models, alembic
 ### Cảnh báo
-- Phát hiện ghost account và drift
-- API /alerts và DashboardAlertListener
+- DashboardAlertListener
 ### AI
-- RAG policy bằng pgvector
-- LangGraph workflow
 - Langfuse trace

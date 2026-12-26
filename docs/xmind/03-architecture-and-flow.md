@@ -144,11 +144,15 @@
 - Bản ghi đầu dùng GENESIS_HASH
 ### Kiểm tra
 - is_audit_chain_intact phát hiện sửa hoặc xóa bản ghi
+### Ghi đồng thời
+- append_next nối bản ghi mới vào bản cuối trong một bước
+- PostgreSQL khóa pg_advisory_xact_lock, prev_hash là UNIQUE
 
 ## 7. AI Risk Explainer
 ### Đầu vào
 - Kết quả SoD và blast radius từ Rule Engine
-- Rủi ro, cách xử lý lấy từ luật đang hiệu lực; offboarding-checklist.md
+- Rủi ro, cách xử lý lấy từ luật đang hiệu lực
+- Các đoạn chính sách do node retrieve_policy tìm (mục 11); không có đoạn nào thì dùng cả offboarding-checklist.md
 ### LlmRiskExplainer
 - gpt-4o-mini, structured output
 - Timeout 12 giây, thử lại 1 lần
@@ -194,3 +198,47 @@
 - Quyền bị sửa ngoài ứng dụng của người khác chỉ được phát hiện ở lần quét toàn bộ kế tiếp
 ### Đo hiệu năng
 - Chạy trong apps/api: python -m scripts.benchmark_scale --employees 4000 100000
+
+## 10. Lưu trữ (services/storage.py)
+### build_stores
+- STORAGE_BACKEND=memory: kho in-memory, dữ liệu từ seed.py, bộ luật trong file
+- STORAGE_BACKEND=postgres: kho trong services/repositories/sql
+- Facade và service chỉ thấy Protocol, không đổi khi chuyển kho
+### PostgreSQL
+- docker-compose.yml: image pgvector/pgvector:pg16, cổng 5433
+- Bảng trong models/tables.py, migration trong apps/api/migrations
+- Mỗi bản ghi lưu JSONB document, thêm cột để lọc và sắp xếp
+- Tìm kiếm qua cột search_key, index GIN pg_trgm
+- Mã REQ, ALT, RUN cấp bằng sequence
+- Chỉ một phiên bản luật ACTIVE nhờ unique index có điều kiện
+### Khởi động
+- container.start: nạp bộ luật, seed nhân viên khi bảng trống
+- container.stop: đóng engine
+### Kiểm thử
+- Mặc định chạy in-memory
+- TEST_DATABASE_URL trỏ tới itops_test thì toàn bộ test chạy trên PostgreSQL
+- Test tự chọn kho, không đọc STORAGE_BACKEND trong .env
+- E2E_DATABASE_URL: Playwright reset database rồi chạy E2E trên PostgreSQL
+- scripts/reset_database.py chỉ nhận database có tên chứa test hoặc e2e
+### CI (.github/workflows/api.yml)
+- ruff, mypy, alembic check
+- pytest trên in-memory và trên PostgreSQL (service pgvector/pgvector:pg16)
+
+## 11. RAG bộ luật (services/policy/search.py)
+### Cắt đoạn
+- passages.py: mỗi mục ## là một đoạn, mục ### mang thêm tên mục cha
+- Đoạn lấy từ bộ luật đang hiệu lực, cả 3 tài liệu
+### Index
+- Bảng policy_passages (migration 0002), cột embedding kiểu vector của pgvector
+- Fingerprint = băm các đoạn + tên model embedding
+- Mỗi lần tìm: fingerprint khác thì dựng lại index (duyệt luật mới, đổi model)
+- In-memory dùng InMemoryPolicyPassageIndex, cùng Protocol PolicyPassageIndex
+### Tìm kiếm
+- Có OPENAI_API_KEY: embedding text-embedding-3-small, xếp theo cosine
+- Không có key hoặc OpenAI lỗi: tìm theo từ, bỏ dấu, khớp nguyên từ
+- Embedding lỗi thì 5 phút sau mới thử lại, không làm chậm mọi lần tìm
+### Dùng ở đâu
+- LangGraph: route on findings -> retrieve_policy -> explain_risk -> HITL
+- LLM nhận các đoạn liên quan thay cho toàn bộ checklist, trích dẫn thêm nguồn đoạn
+- Agent có công cụ search_policy (chỉ đọc)
+- RAG chỉ giúp giải thích và trích dẫn; quyết định vẫn do Rule Engine và người duyệt

@@ -15,19 +15,36 @@ from app.core.security import Actor
 from app.main import app
 from app.schemas.account import AccountPermissionSchema
 from app.schemas.alert import DriftAlertSchema
+from app.schemas.policy import AccessPolicy, PermissionMatcher, SodRule
 from app.schemas.request import EmployeeSchema
 from app.services.policy_catalog import get_seed_policy
 from app.services.rule_engine.drift import detect_access_drift
-from app.services.seed import EMPLOYEES, HOLDINGS, HR_SPECIALIST, ROLE_BASELINES, SOFTWARE_ENGINEER
+from app.services.seed import ACCOUNTANT, EMPLOYEES, HOLDINGS, HR_SPECIALIST, ROLE_BASELINES, SOFTWARE_ENGINEER
 from tests.helpers import EVERYTHING
 
 GITHUB_ADMIN = AccountPermissionSchema(system=SystemType.GITHUB, resource="acme/payments-service", permission="Admin")
 JIRA_USER = AccountPermissionSchema(system=SystemType.JIRA, resource="Project FIN", permission="User")
 PAYROLL_RUN = AccountPermissionSchema(system=SystemType.ERP, resource="Payroll", permission="Run/Edit")
+APPROVE_PAYMENT = AccountPermissionSchema(system=SystemType.ERP, resource="AP", permission="Approve Payment")
 
 
 def _employee(employee_id: str, status: EmployeeStatus = EmployeeStatus.ACTIVE) -> EmployeeSchema:
     return next(e for e in EMPLOYEES if e.id == employee_id).model_copy(update={"status": status})
+
+
+def _with_rule_inside_engineer_baseline(policy: AccessPolicy) -> AccessPolicy:
+    """A SoD rule both of whose sides every Software Engineer already gets from the role."""
+    first, second = sorted(ROLE_BASELINES[SOFTWARE_ENGINEER], key=lambda p: (p.system, p.resource, p.permission))[:2]
+    rule = SodRule(
+        rule_id="SOD-901",
+        severity=Severity.CRITICAL,
+        title="Luật thử trong baseline",
+        first=PermissionMatcher(system=first.system, resources=(first.resource,), permission=first.permission),
+        second=PermissionMatcher(system=second.system, resources=(second.resource,), permission=second.permission),
+        risk="Rủi ro thử.",
+        remediation="Sửa baseline.",
+    )
+    return policy.model_copy(update={"sod_rules": (*policy.sod_rules, rule)})
 
 
 async def _alert_by(container: ServiceContainer, employee_id: str, system: SystemType) -> DriftAlertSchema:
@@ -83,6 +100,66 @@ def test_holding_exactly_the_baseline_is_not_drift() -> None:
     assert detect_access_drift([hr_specialist], holdings, get_seed_policy()) == []
 
 
+def test_excess_access_that_completes_a_sod_pair_takes_the_rule_severity() -> None:
+    accountant = _employee("E002")
+    holdings = {"E002": ROLE_BASELINES[ACCOUNTANT] | {APPROVE_PAYMENT}}
+
+    findings = detect_access_drift([accountant], holdings, get_seed_policy())
+
+    assert [(f.system, f.kind, f.severity) for f in findings] == [
+        (SystemType.ERP, DriftKind.EXCESS_ACCESS, Severity.CRITICAL)
+    ]
+    assert "SOD-001" in findings[0].detail
+    assert "Create Vendor Invoice" in findings[0].detail  # names the baseline side it collides with
+
+
+def test_a_sod_conflict_inside_the_baseline_is_not_drift() -> None:
+    engineer = _employee("E003")
+    policy = _with_rule_inside_engineer_baseline(get_seed_policy())
+    baseline = ROLE_BASELINES[SOFTWARE_ENGINEER]
+
+    assert detect_access_drift([engineer], {"E003": baseline}, policy) == []
+    unrelated = detect_access_drift([engineer], {"E003": baseline | {JIRA_USER}}, policy)
+    assert [(f.system, f.severity) for f in unrelated] == [(SystemType.JIRA, Severity.MEDIUM)]
+    assert "SOD-901" not in unrelated[0].detail
+
+
+def test_excess_in_two_systems_gives_one_finding_per_system() -> None:
+    engineer = _employee("E003")
+    holdings = {"E003": ROLE_BASELINES[SOFTWARE_ENGINEER] | {GITHUB_ADMIN, JIRA_USER}}
+
+    findings = detect_access_drift([engineer], holdings, get_seed_policy())
+
+    assert [(f.system, f.severity) for f in findings] == [
+        (SystemType.GITHUB, Severity.HIGH),
+        (SystemType.JIRA, Severity.MEDIUM),
+    ]
+
+
+def test_a_role_without_a_baseline_makes_everything_excess() -> None:
+    unknown_role = _employee("E003").model_copy(update={"title": "Vai trò chưa có baseline"})
+
+    findings = detect_access_drift([unknown_role], {"E003": HOLDINGS["E003"]}, get_seed_policy())
+
+    assert {f.kind for f in findings} == {DriftKind.EXCESS_ACCESS}
+    assert {f.system for f in findings} == {p.system for p in HOLDINGS["E003"]}
+
+
+def test_a_disabled_high_risk_entitlement_no_longer_raises_severity() -> None:
+    engineer = _employee("E003")
+    seed = get_seed_policy()
+    relaxed = seed.model_copy(
+        update={
+            "high_risk_entitlements": tuple(
+                item.model_copy(update={"is_enabled": False}) for item in seed.high_risk_entitlements
+            )
+        }
+    )
+    holdings = {"E003": ROLE_BASELINES[SOFTWARE_ENGINEER] | {GITHUB_ADMIN}}
+
+    assert [f.severity for f in detect_access_drift([engineer], holdings, relaxed)] == [Severity.MEDIUM]
+
+
 # ---- facade: alert lifecycle -----------------------------------------------
 async def test_startup_scan_opens_alerts_and_is_audited(container: ServiceContainer) -> None:
     alerts = (await container.facade.list_alerts(EVERYTHING)).items
@@ -97,7 +174,7 @@ async def test_startup_scan_opens_alerts_and_is_audited(container: ServiceContai
 async def test_rescan_without_changes_writes_no_audit_entry(container: ServiceContainer) -> None:
     await container.facade.scan_drift()
 
-    assert await container.audit_logs.count() == 1
+    assert (await container.audit_logs.list_page(EVERYTHING)).total == 1
 
 
 async def test_remediating_a_ghost_account_offboards_and_resolves_both_alerts(

@@ -7,6 +7,7 @@ where `self` exposes `event_publisher: AuditEventPublisher`. Actions that are no
 from collections.abc import Awaitable, Callable, Collection
 from functools import wraps
 from time import perf_counter
+from typing import overload
 
 from app.core.enums import AuditAction, AuditOutcome, Role
 from app.core.exceptions import PermissionDeniedError
@@ -40,6 +41,23 @@ def _audit_event(
         **extra,
     }
     return DomainEvent(EventType.ADMIN_ACTION_RECORDED, actor_id=actor.user_id, request_id=request_id, payload=payload)
+
+
+# Without describe_result, R appears only in the returned decorator, so it is bound to each decorated method.
+@overload
+def audited_admin_action[**P, R](
+    action: AuditAction,
+    describe_result: None = None,
+    allowed_roles: Collection[Role] = IT_ADMIN_ONLY,
+) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Awaitable[R]]]: ...
+
+
+@overload
+def audited_admin_action[**P, R](
+    action: AuditAction,
+    describe_result: Callable[[R], str],
+    allowed_roles: Collection[Role] = IT_ADMIN_ONLY,
+) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Awaitable[R]]]: ...
 
 
 def audited_admin_action[**P, R](

@@ -347,7 +347,9 @@
     "ownedAssets": "Resources owned",
     "document": "Document",
     "content": "Content",
-    "error": "This step could not be completed"
+    "error": "This step could not be completed",
+    "query": "Question",
+    "noPassage": "No policy passage found"
   },
   "agentTool": {
     "find_employee": {
@@ -373,6 +375,10 @@
     "read_policy": {
       "name": "Read policy",
       "description": "Reads the SoD, role access and offboarding documents."
+    },
+    "search_policy": {
+      "name": "Search policy",
+      "description": "Finds the policy passages relevant to a question."
     }
   },
   "agentAdmin": {

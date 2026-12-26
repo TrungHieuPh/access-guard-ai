@@ -1,1 +1,5 @@
-"""SQLAlchemy ORM models (Employee, AccessRequest, Entitlement, AuditLog...)."""
+"""SQLAlchemy ORM models. Importing this package registers every table on Base.metadata (Alembic relies on it)."""
+
+from app.models import tables
+
+__all__ = ["tables"]

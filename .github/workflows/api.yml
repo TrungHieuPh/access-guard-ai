@@ -1,0 +1,75 @@
+# Backend checks: lint, types, migrations, then the test suite on both stores (in-memory and PostgreSQL).
+name: api
+
+on:
+  push:
+    branches: [develop, main]
+    paths: ["apps/api/**", ".github/workflows/api.yml"]
+  pull_request:
+    paths: ["apps/api/**", ".github/workflows/api.yml"]
+
+concurrency:
+  group: api-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  # Throwaway database of the postgres service below; the suite wipes it before every test.
+  TEST_DATABASE_URL: postgresql+asyncpg://itops:itops@localhost:5432/itops_test
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/api
+
+    services:
+      postgres:
+        # Same image as docker-compose.yml, so pgvector is there when the RAG work lands.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: itops
+          POSTGRES_PASSWORD: itops
+          POSTGRES_DB: itops_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U itops -d itops_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            apps/api/requirements.in
+            apps/api/requirements-dev.in
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.in
+
+      - name: Lint
+        run: |
+          ruff check app tests scripts migrations
+          ruff format --check app tests scripts migrations
+
+      - name: Type-check
+        run: mypy app tests scripts migrations
+
+      - name: Migrate the test database
+        run: python -m alembic -x database_url=$TEST_DATABASE_URL upgrade head
+
+      - name: Models match the migrations
+        run: python -m alembic -x database_url=$TEST_DATABASE_URL check
+
+      - name: Tests (in-memory store)
+        run: TEST_DATABASE_URL= python -m pytest -q
+
+      - name: Tests (PostgreSQL store)
+        run: python -m pytest -q

@@ -10,9 +10,10 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from app.core.enums import PolicyVersionStatus
-from app.core.exceptions import NotFoundError, PolicyStoreError
+from app.core.exceptions import PolicyStoreError
 from app.schemas.policy import AccessPolicy
 from app.schemas.policy_version import PolicyVersionSchema
+from app.services.repositories.not_found import policy_version_not_found
 
 POLICY_STORE_FILE = "policy-versions.json"
 SEED_VERSION_NUMBER = 1
@@ -53,7 +54,7 @@ class FilePolicyVersionRepository:
     async def get(self, number: int) -> PolicyVersionSchema:
         version = self._versions.get(number)
         if version is None:
-            raise NotFoundError(f"Không tìm thấy phiên bản luật {number}")
+            raise policy_version_not_found(number)
         return version
 
     async def list_newest_first(self) -> list[PolicyVersionSchema]:
