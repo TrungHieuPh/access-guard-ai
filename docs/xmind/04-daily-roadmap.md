@@ -96,6 +96,15 @@
 - 294 test pass trên cả in-memory và PostgreSQL
 - Test dùng embedder giả, không gọi OpenAI
 
+## Langflow Local Lab 27/12
+### Môi trường tách biệt (langflow-lab/)
+- Thêm langflow-lab/docker-compose.yml và langflow-lab/.env.example, không ảnh hưởng apps/api và apps/web
+- Hỗ trợ chạy local bằng uv hoặc Docker Compose (cổng 7860, cấu hình LANGFLOW_SUPERUSER_PASSWORD cho Langflow 1.13+)
+- Thư mục langflow-lab/flows/ để lưu các flow export dạng JSON
+### Tài liệu hướng dẫn (langflow-lab/README.md)
+- Dựng flow đầu tiên: Chatbot có System Prompt cho nghiệp vụ ITOPS-19
+- Nối Message History (Retrieve) với biến {memory} trong Prompt Template để nhớ hội thoại
+
 ## Mục tiêu tiếp theo
 ### AI
 - Đánh giá chất lượng tìm kiếm RAG khi bộ tài liệu lớn hơn

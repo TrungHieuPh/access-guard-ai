@@ -1,0 +1,26 @@
+# Isolated local Langflow sandbox for experimenting with AI flows.
+# Does not touch the root docker-compose.yml (PostgreSQL) or apps/api.
+#
+# Start: docker compose -f langflow-lab/docker-compose.yml up -d
+# Stop:  docker compose -f langflow-lab/docker-compose.yml down
+services:
+  langflow:
+    image: langflowai/langflow:latest
+    container_name: itops19-langflow-lab
+    ports:
+      - "${LANGFLOW_PORT:-7860}:7860"
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      LANGFLOW_CONFIG_DIR: /app/langflow
+      LANGFLOW_AUTO_LOGIN: ${LANGFLOW_AUTO_LOGIN:-false}
+      LANGFLOW_SUPERUSER: ${LANGFLOW_SUPERUSER:-langflow}
+      LANGFLOW_SUPERUSER_PASSWORD: ${LANGFLOW_SUPERUSER_PASSWORD:?Set LANGFLOW_SUPERUSER_PASSWORD in langflow-lab/.env}
+      LANGFLOW_LOG_LEVEL: ${LANGFLOW_LOG_LEVEL:-info}
+    volumes:
+      - langflow-lab-data:/app/langflow
+      - ./flows:/app/flows
+
+volumes:
+  langflow-lab-data:
